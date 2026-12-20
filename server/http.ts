@@ -13,12 +13,12 @@ export function send(res: http.ServerResponse, status: number, body: unknown): v
 }
 
 export async function readJson(req: http.IncomingMessage, max = 1_000_000): Promise<unknown> {
-  if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) throw new HttpError(415, 'JSON attendu');
+  if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) throw new HttpError(415, 'JSON expected');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > max) throw new HttpError(413, 'Requête trop grosse');
+    if (size > max) throw new HttpError(413, 'Request too large');
     chunks.push(c as Buffer);
   }
   try {

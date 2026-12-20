@@ -1,5 +1,6 @@
 import type { Actor } from '../../shared/types';
 import { STATIC, STATIC_MESSAGE } from '../api';
+import { lang } from '../i18n';
 import { app, invalidate, onRender, select } from '../app';
 import { byId, clear, h } from '../dom';
 import type { WorldMap } from '../map/map';
@@ -87,12 +88,12 @@ function context(m: AddonModule): AddonContext {
       const u = new URL(`/api/modules/${m.manifest.id}/${path.replace(/^\/+/, '')}`, location.origin);
       for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
       if (STATIC) throw new Error(STATIC_MESSAGE);
-      return answer<T>(await fetch(u));
+      return answer<T>(await fetch(u, { headers: { 'x-geopolme-lang': lang } }));
     },
     async post<T>(path: string, body?: unknown) {
       const u = new URL(`/api/modules/${m.manifest.id}/${path.replace(/^\/+/, '')}`, location.origin);
       if (STATIC) throw new Error(STATIC_MESSAGE);
-      return answer<T>(await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) }));
+      return answer<T>(await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-geopolme-lang': lang }, body: JSON.stringify(body ?? {}) }));
     },
     emit(event, detail) {
       for (const fn of listeners.get(event) ?? []) fn(detail);

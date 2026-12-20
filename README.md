@@ -13,7 +13,7 @@ Chaque trait mène à une **citation exacte** et à sa source. La couleur dit d'
 
 C'est le site de la source qui fixe le niveau, jamais l'IA. Ce que l'IA ne peut pas prouver par une citation retrouvée mot pour mot ne s'affiche pas.
 
-> Version 0.1.0, un prototype. Lisez [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) avant de vous fier à une carte. *English below.*
+> Version 0.2.0, un prototype. Interface en français ou en anglais (bouton FR/EN) ; la carte est écrite dans la langue de l'interface, les citations restent dans leur langue d'origine avec leur traduction. Lisez [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) avant de vous fier à une carte. *English below.*
 
 ## Démarrer
 
@@ -96,4 +96,4 @@ La carte est un tableau de bord : des modules y ajoutent un axe de compréhensio
 - **Modules**: timeline, story (chapters that light up the map), stock prices (unofficial source, personal use).
 - **Run it**: `mkdir -p ~/.config/geopolme && docker compose up -d`, then open http://127.0.0.1:5199. Or `npm install && npm run dev` (Node 22+). Static demo, no keys: `npm run build:demo`.
 
-The interface is in French for now; an English interface is planned. Known limits: [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) (in French). License: [AGPL-3.0](LICENSE); a commercial license is available on request.
+The interface is in English or French (FR/EN button, detected from your browser). Results are written in the interface language; quotes stay in their original language, with a translation. Known limits: [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) (in French). License: [AGPL-3.0](LICENSE); a commercial license is available on request.

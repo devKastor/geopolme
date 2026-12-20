@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { applyEvent, emptyRun } from '../shared/reduce';
 import type { RunFile, RunMeta, TimedEvent } from '../shared/types';
 import { api, follow } from './api';
@@ -45,10 +46,10 @@ function finished(): void {
     const n = countByStatus(r);
     const msg =
       r.status === 'fini'
-        ? `Recherche terminée : ${n.confirmee} lien(s) confirmé(s), ${n.mention} mention(s), ${n.rejetee} écarté(s).`
+        ? `${t('run.fini')} : ${n.confirmee} ${t('c.confirmee')}, ${n.mention} ${t('c.mention')}, ${n.rejetee} ${t('c.rejetee')}.`
         : r.status === 'arrete'
-          ? 'Recherche arrêtée. Les liens déjà vérifiés restent sur la carte.'
-          : `La recherche s’est arrêtée sur une erreur : ${r.message ?? 'inconnue'}`;
+          ? t('run.arrete')
+          : `${t('st.erreur')} : ${r.message ?? '?'}`;
     toast(msg, r.status === 'erreur');
     announce(msg);
     api.state().then((s) => {

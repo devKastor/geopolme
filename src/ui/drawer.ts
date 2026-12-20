@@ -1,9 +1,10 @@
-import { ACTOR_TYPES, LEVELS, LEVEL_RANK, RELATIONS } from '../../shared/catalog';
+import { LEVELS, LEVEL_RANK } from '../../shared/catalog';
+import { locale, lvlName, relName, t, typeName } from '../i18n';
 import type { Actor, Claim, Source } from '../../shared/types';
 import { api } from '../api';
 import { actorName, app, invalidate, onRender, openPanel, select } from '../app';
 import { byId, clear, extLink, h, s, toast } from '../dom';
-import { countryName, day, plural, shortModel, usd } from '../format';
+import { countryName, day, shortModel, usd } from '../format';
 import { shapeFor, type WorldMap } from '../map/map';
 import type { EdgeModel } from '../model';
 import { openRecorded } from '../runs';
@@ -65,7 +66,7 @@ function swatch(level: EdgeModel['level']): SVGSVGElement {
 }
 
 function levelPill(level: EdgeModel['level']): HTMLElement {
-  return h('span', { class: 'pill' }, swatch(level), level === 'pending' ? 'En vérification' : LEVELS[level].label);
+  return h('span', { class: 'pill' }, swatch(level), level === 'pending' ? lvlName('pending') : lvlName(level));
 }
 
 function actorIcon(a: Actor): SVGSVGElement {
@@ -89,7 +90,7 @@ function sortClaims(list: Claim[]): Claim[] {
 
 function edgeButton(e: EdgeModel, from: string): HTMLElement {
   const other = e.a === from ? e.b : e.a;
-  const rels = [...new Set(e.claims.map((c) => RELATIONS[c.relation].label))].slice(0, 3).join(', ');
+  const rels = [...new Set(e.claims.map((c) => relName(c.relation)))].slice(0, 3).join(', ');
   return h(
     'li',
     {},
@@ -98,7 +99,7 @@ function edgeButton(e: EdgeModel, from: string): HTMLElement {
       { type: 'button', onclick: () => select({ kind: 'edge', id: e.key }) },
       swatch(e.level),
       h('span', {}, h('b', {}, actorName(other)), h('div', { class: 'tiny' }, rels)),
-      h('span', { class: 'tiny' }, e.contested ? '! ' : '', plural(e.claims.length, 'lien', 'liens')),
+      h('span', { class: 'tiny' }, e.contested ? '! ' : '', t('n.link', { n: e.claims.length })),
     ),
   );
 }
@@ -107,24 +108,24 @@ function edgeButton(e: EdgeModel, from: string): HTMLElement {
 
 function actorView(id: string): HTMLElement {
   const a = app.run?.actors.find((x) => x.id === id);
-  if (!a) return h('p', { class: 'muted' }, 'Cet acteur n’est plus affiché.');
+  if (!a) return h('p', { class: 'muted' }, t('gone'));
   const edges = relatedOfActor(id).sort((x, y) => (x.level === 'pending' ? 9 : LEVEL_RANK[x.level]) - (y.level === 'pending' ? 9 : LEVEL_RANK[y.level]));
   return h(
     'div',
     {},
-    h('div', { class: 'kicker' }, `${ACTOR_TYPES[a.type]} · ${countryName(a.country)}`),
+    h('div', { class: 'kicker' }, `${typeName(a.type)} · ${countryName(a.country)}`),
     h('h2', { class: 'headline' }, a.name),
-    a.focus ? h('span', { class: 'pill' }, 'Point de départ de la recherche') : null,
-    a.aliases.length ? h('div', { class: 'tiny', style: { marginTop: '6px' } }, `Aussi : ${a.aliases.slice(0, 4).join(', ')}`) : null,
+    a.focus ? h('span', { class: 'pill' }, t('actor.focus')) : null,
+    a.aliases.length ? h('div', { class: 'tiny', style: { marginTop: '6px' } }, `${t('actor.aka')} ${a.aliases.slice(0, 4).join(', ')}`) : null,
     a.type === 'etat' ? null : actorCard(a),
     ...actorSections(a),
-    h('h3', {}, `Liens (${edges.length})`),
-    edges.length ? h('ul', { class: 'linked' }, ...edges.map((e) => edgeButton(e, id))) : h('p', { class: 'muted small' }, 'Aucun lien visible avec les filtres actuels.'),
+    h('h3', {}, `${t('links')} (${edges.length})`),
+    edges.length ? h('ul', { class: 'linked' }, ...edges.map((e) => edgeButton(e, id))) : h('p', { class: 'muted small' }, t('none')),
     h(
       'div',
       { class: 'row', style: { marginTop: '14px' } },
-      h('button', { type: 'button', class: 'btn small', text: 'Cadrer ses liens', onclick: () => map.fitNodes(800, [id, ...edges.map((e) => (e.a === id ? e.b : e.a))]) }),
-      h('button', { type: 'button', class: 'btn small', text: `Voir le pays : ${countryName(a.country)}`, onclick: () => select({ kind: 'country', id: a.country }) }),
+      h('button', { type: 'button', class: 'btn small', text: t('actor.frame'), onclick: () => map.fitNodes(800, [id, ...edges.map((e) => (e.a === id ? e.b : e.a))]) }),
+      h('button', { type: 'button', class: 'btn small', text: countryName(a.country), onclick: () => select({ kind: 'country', id: a.country }) }),
     ),
   );
 }
@@ -132,25 +133,24 @@ function actorView(id: string): HTMLElement {
 // Fiche Wikidata et Wikipédia : décrit l'acteur, ne prouve aucun lien.
 function actorCard(a: Actor): HTMLElement | null {
   if (a.info === undefined) return null;
-  if (a.info === null) return h('p', { class: 'tiny', style: { marginTop: '10px' } }, 'Aucune fiche Wikipédia sûre pour ce nom. Le pays vient de l’IA.');
+  if (a.info === null) return null;
   const i = a.info;
-  const facts = [i.founded ? `Fondée en ${i.founded}` : null, i.country ? `Siège : ${i.place?.name ? `${i.place.name}, ` : ''}${countryName(i.country)}` : null].filter(Boolean).join(' · ');
+  const facts = [i.founded ? t('actor.founded', { y: i.founded }) : null, i.country ? `${t('actor.hq')} ${i.place?.name ? `${i.place.name}, ` : ''}${countryName(i.country)}` : null].filter(Boolean).join(' · ');
   return h(
     'section',
     { class: 'fiche' },
     i.description ? h('p', { class: 'fiche-desc' }, i.description.charAt(0).toUpperCase() + i.description.slice(1)) : null,
     facts ? h('div', { class: 'tiny' }, facts) : null,
-    a.modelCountry ? h('div', { class: 'pill warn', style: { marginTop: '8px' } }, `Pays corrigé : l’IA disait ${countryName(a.modelCountry)}`) : null,
-    a.modelType ? h('div', { class: 'pill warn', style: { marginTop: '8px' } }, `Genre corrigé : l’IA disait ${ACTOR_TYPES[a.modelType].toLowerCase()}`) : null,
+    a.modelCountry ? h('div', { class: 'pill warn', style: { marginTop: '8px' } }, t('actor.fixedCountry', { x: countryName(a.modelCountry) })) : null,
+    a.modelType ? h('div', { class: 'pill warn', style: { marginTop: '8px' } }, t('actor.fixedType', { x: typeName(a.modelType).toLowerCase() })) : null,
     i.extract ? h('p', { class: 'fiche-text' }, i.extract) : null,
     h(
       'div',
       { class: 'fiche-links tiny' },
-      i.url ? extLink(i.url, 'Wikipédia') : null,
+      i.url ? extLink(i.url, 'Wikipedia') : null,
       extLink(`https://www.wikidata.org/wiki/${i.qid}`, 'Wikidata'),
-      i.website ? extLink(i.website, 'Site officiel') : null,
+      i.website ? extLink(i.website, t('actor.site')) : null,
     ),
-    h('div', { class: 'tiny muted' }, 'Wikipédia décrit l’acteur. Elle ne prouve pas les liens de la carte.'),
   );
 }
 
@@ -158,13 +158,13 @@ function actorCard(a: Actor): HTMLElement | null {
 
 function edgeView(key: string): HTMLElement {
   const e = app.edges.get(key);
-  if (!e) return h('p', { class: 'muted' }, 'Ce lien n’est plus affiché (filtre ou lien écarté).');
+  if (!e) return h('p', { class: 'muted' }, t('gone'));
   const sources = sourcesById();
   const domains = new Set(e.claims.map((c) => sources.get(c.sourceId)?.domain).filter(Boolean));
   return h(
     'div',
     {},
-    h('div', { class: 'kicker' }, 'Lien'),
+    h('div', { class: 'kicker' }, t('edge')),
     h(
       'h2',
       { class: 'headline' },
@@ -176,11 +176,10 @@ function edgeView(key: string): HTMLElement {
       'div',
       { class: 'row' },
       levelPill(e.level),
-      h('span', { class: 'pill' }, plural(domains.size, 'site', 'sites')),
-      e.independent > 1 ? h('span', { class: 'pill' }, `${e.independent} citations distinctes`) : null,
-      e.contested ? h('span', { class: 'pill warn' }, 'Contesté') : null,
+      h('span', { class: 'pill' }, t('n.site', { n: domains.size })),
+      e.independent > 1 ? h('span', { class: 'pill' }, t('n.quotes', { n: e.independent })) : null,
+      e.contested ? h('span', { class: 'pill warn' }, t('contested')) : null,
     ),
-    e.level !== 'pending' ? h('p', { class: 'tiny', style: { marginTop: '8px' } }, `${LEVELS[e.level].label} : ${LEVELS[e.level].help}. Le niveau vient du site de la source, jamais de l’IA.`) : null,
     ...sortClaims(e.claims).map((c) => claimCard(c, sources)),
   );
 }
@@ -190,19 +189,19 @@ function claimCard(c: Claim, sources: Map<string, Source>): HTMLElement {
   const color = c.status === 'proposee' ? '#8391a7' : LEVELS[c.level].color;
   const v = c.verification;
   const checks = h('ul', { class: 'checks' });
-  checks.append(h('li', {}, 'Citation retrouvée mot pour mot dans le document'), h('li', {}, 'Les deux acteurs sont nommés dans le document'));
-  if (c.status === 'proposee') checks.append(h('li', { class: 'warn' }, 'En attente du vérificateur'));
+  checks.append(h('li', {}, t('chk.quote')), h('li', {}, t('chk.actors')));
+  if (c.status === 'proposee') checks.append(h('li', { class: 'warn' }, t('chk.pending')));
   if (v) {
-    if (v.verdict === 'explicite') checks.append(h('li', {}, `Lien affirmé selon ${shortModel(v.model)}`, v.reason ? ` : ${v.reason}` : ''));
-    else checks.append(h('li', { class: 'warn' }, `Le document nomme les deux acteurs sans affirmer ce lien (${shortModel(v.model)})`, v.reason ? ` : ${v.reason}` : ''));
-    if (v.sameModel) checks.append(h('li', { class: 'warn' }, 'Vérifié par le même modèle que le chercheur : contrôle moins indépendant'));
+    if (v.verdict === 'explicite') checks.append(h('li', {}, t('chk.ok', { m: shortModel(v.model) }), v.reason ? ` : ${v.reason}` : ''));
+    else checks.append(h('li', { class: 'warn' }, t('chk.mention', { m: shortModel(v.model) }), v.reason ? ` : ${v.reason}` : ''));
+    if (v.sameModel) checks.append(h('li', { class: 'warn' }, t('chk.same')));
   }
-  if (c.officialBy === 'acteur') checks.append(h('li', { class: 'warn' }, 'Site officiel de l’acteur lui-même : c’est sa déclaration, pas celle d’un tiers'));
-  if (src?.archived) checks.append(h('li', {}, 'Lu dans une copie archivée de la page'));
+  if (c.officialBy === 'acteur') checks.append(h('li', { class: 'warn' }, t('chk.self')));
+  if (src?.archived) checks.append(h('li', {}, t('chk.archive')));
 
   const actions = h('div', { class: 'actions' });
   if (reporting === c.id) {
-    const ta = h('textarea', { rows: 2, maxlength: 500, placeholder: 'Qu’est-ce qui est faux ?', 'aria-label': 'Raison du signalement' });
+    const ta = h('textarea', { rows: 2, maxlength: 500, placeholder: t('report.what'), 'aria-label': t('report.what') });
     actions.append(
       h(
         'form',
@@ -214,7 +213,7 @@ function claimCard(c: Claim, sources: Map<string, Source>): HTMLElement {
             try {
               await api.report(app.run!.id, c.id, ta.value);
               reporting = null;
-              toast('Merci. Le signalement est noté dans votre dossier local.');
+              toast(t('report.done'));
               invalidate('selection');
             } catch (err) {
               toast((err as Error).message, true);
@@ -222,25 +221,24 @@ function claimCard(c: Claim, sources: Map<string, Source>): HTMLElement {
           },
         },
         ta,
-        h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn small primary', text: 'Envoyer' }), h('button', { type: 'button', class: 'btn small', text: 'Annuler', onclick: () => ((reporting = null), invalidate('selection')) })),
+        h('div', { class: 'row' }, h('button', { type: 'submit', class: 'btn small primary', text: t('send') }), h('button', { type: 'button', class: 'btn small', text: t('cancel'), onclick: () => ((reporting = null), invalidate('selection')) })),
       ),
     );
     queueMicrotask(() => ta.focus());
   } else {
-    actions.append(h('button', { type: 'button', class: 'btn small', text: 'Signaler une erreur', onclick: () => ((reporting = c.id), invalidate('selection')) }));
+    actions.append(h('button', { type: 'button', class: 'btn small', text: t('report'), onclick: () => ((reporting = c.id), invalidate('selection')) }));
     if (src)
       actions.append(
         h('button', {
           type: 'button',
           class: 'btn small',
-          text: `Masquer ${src.domain}`,
-          title: 'Retire ce site de la carte et des prochaines recherches',
+          text: t('hide', { x: src.domain }),
           onclick: async () => {
             app.hidden.add(src.domain);
             invalidate('filters');
             try {
               app.server = await api.block(src.domain);
-              toast(`${src.domain} est masqué. Les prochaines recherches ne le liront plus.`);
+              toast(t('hidden', { x: src.domain }));
             } catch (err) {
               toast((err as Error).message, true);
             }
@@ -252,29 +250,29 @@ function claimCard(c: Claim, sources: Map<string, Source>): HTMLElement {
   return h(
     'article',
     { class: 'claim', style: { '--lvl': color } as unknown as Record<string, string> },
-    h('div', { class: 'rel' }, `${actorName(c.a)} ${RELATIONS[c.relation].label} ${actorName(c.b)}`, c.label ? h('span', { class: 'muted' }, ` — ${c.label}`) : null),
-    h('blockquote', {}, `« ${c.quote} »`),
+    h('div', { class: 'rel' }, `${actorName(c.a)} ${relName(c.relation)} ${actorName(c.b)}`, c.label ? h('span', { class: 'muted' }, ` — ${c.label}`) : null),
+    h('blockquote', {}, t('q', { x: c.quote })),
     src
       ? h(
           'div',
           { class: 'src' },
           h('b', {}, src.domain),
-          extLink(src.url, src.title || 'Ouvrir la source'),
+          extLink(src.url, src.title || src.domain),
           src.date ? h('span', {}, day(src.date)) : null,
-          src.via === 'wikipedia' ? h('span', { class: 'tiny' }, 'Wikipédia') : src.via === 'lien' ? h('span', { class: 'tiny' }, 'référence citée par Wikipédia') : h('span', { class: 'tiny' }, 'actualité GDELT'),
         )
       : null,
-    c.eventDate ? h('div', { class: 'tiny', style: { marginTop: '6px' } }, `Date du fait : ${day(c.eventDate)}`) : null,
+    c.eventDate ? h('div', { class: 'tiny', style: { marginTop: '6px' } }, day(c.eventDate)) : null,
     checks,
-    c.summary ? h('div', { class: 'summary' }, `Résumé de l’IA (${shortModel(c.model)}) : ${c.summary}`) : null,
+    c.quoteTr ? h('div', { class: 'tiny' }, t('quoteTr'), ' ', c.quoteTr) : null,
+    c.summary ? h('div', { class: 'summary' }, c.summary) : null,
     ...c.contradictions.map((x) => {
       const xs = sources.get(x.sourceId);
       return h(
         'div',
         { class: 'contra' },
-        h('b', {}, 'Contredit ? '),
+        h('b', {}, t('contra')),
         xs ? extLink(xs.url, xs.domain) : null,
-        h('blockquote', { style: { marginTop: '6px' } }, `« ${x.quote} »`),
+        h('blockquote', { style: { marginTop: '6px' } }, t('q', { x: x.quote })),
         h('div', { class: 'tiny' }, `${x.explanation} (${shortModel(x.model)})`),
       );
     }),
@@ -291,14 +289,14 @@ function countryView(iso: string): HTMLElement {
   return h(
     'div',
     {},
-    h('div', { class: 'kicker' }, 'Pays'),
+    h('div', { class: 'kicker' }, t('country')),
     h('h2', { class: 'headline' }, countryName(iso)),
     actors.length === 0
-      ? h('p', { class: 'muted small' }, app.run ? 'Aucun acteur de ce pays dans cette recherche.' : 'Lancez une recherche : les acteurs de ce pays apparaîtront ici.')
+      ? h('p', { class: 'muted small' }, t('none'))
       : h(
           'div',
           {},
-          h('p', { class: 'small muted' }, `${plural(actors.length, 'acteur', 'acteurs')} · ${plural(edges.size, 'lien', 'liens')}`),
+          h('p', { class: 'small muted' }, `${t('n.actor', { n: actors.length })} · ${t('n.link', { n: edges.size })}`),
           h(
             'ul',
             { class: 'linked' },
@@ -310,14 +308,13 @@ function countryView(iso: string): HTMLElement {
                   'button',
                   { type: 'button', onclick: () => select({ kind: 'actor', id: a.id }) },
                   actorIcon(a),
-                  h('span', {}, h('b', {}, a.name), h('div', { class: 'tiny' }, ACTOR_TYPES[a.type])),
-                  h('span', { class: 'tiny' }, plural(relatedOfActor(a.id).length, 'lien', 'liens')),
+                  h('span', {}, h('b', {}, a.name), h('div', { class: 'tiny' }, typeName(a.type))),
+                  h('span', { class: 'tiny' }, t('n.link', { n: relatedOfActor(a.id).length })),
                 ),
               ),
             ),
           ),
         ),
-    h('p', { class: 'tiny', style: { marginTop: '16px' } }, 'Frontières de fait (Natural Earth) : elles ne prennent pas position sur les territoires contestés.'),
   );
 }
 
@@ -325,39 +322,38 @@ function countryView(iso: string): HTMLElement {
 
 function listView(): HTMLElement {
   const r = app.run;
-  if (!r) return h('div', {}, h('h2', {}, 'Liste des liens'), h('p', { class: 'muted small' }, 'Aucune recherche ouverte.'));
+  if (!r) return h('div', {}, h('h2', {}, t('list')));
   const sources = sourcesById();
   const rows = [...app.edges.values()].sort((x, y) => (x.level === 'pending' ? 9 : LEVEL_RANK[x.level]) - (y.level === 'pending' ? 9 : LEVEL_RANK[y.level]));
   const table = h('table', { class: 'links' });
-  table.append(h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Lien'), h('th', { scope: 'col' }, 'Niveau'), h('th', { scope: 'col' }, 'Sources'))));
+  table.append(h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t('edge')), h('th', { scope: 'col' }, t('level')), h('th', { scope: 'col' }, t('sources')))));
   const tb = h('tbody');
   for (const e of rows) {
-    const rels = [...new Set(e.claims.map((c) => RELATIONS[c.relation].label))].join(', ');
+    const rels = [...new Set(e.claims.map((c) => relName(c.relation)))].join(', ');
     const doms = new Set(e.claims.map((c) => sources.get(c.sourceId)?.domain));
     tb.append(
       h(
         'tr',
         {},
         h('td', {}, h('button', { type: 'button', onclick: () => select({ kind: 'edge', id: e.key }) }, h('b', {}, actorName(e.a)), ` ${rels} `, h('b', {}, actorName(e.b)))),
-        h('td', {}, levelPill(e.level), e.contested ? h('div', { class: 'tiny', style: { color: '#ffd98a' } }, 'contesté') : null),
+        h('td', {}, levelPill(e.level), e.contested ? h('div', { class: 'tiny', style: { color: '#ffd98a' } }, t('contested')) : null),
         h('td', { class: 'tiny' }, String(doms.size)),
       ),
     );
   }
   table.append(tb);
   const rejected = r.claims.filter((c) => c.status === 'rejetee');
-  const det = h('details', { style: { marginTop: '16px' } }, h('summary', { class: 'small', style: { cursor: 'pointer' } }, `Écartés par les contrôles (${rejected.length})`));
+  const det = h('details', { style: { marginTop: '16px' } }, h('summary', { class: 'small', style: { cursor: 'pointer' } }, `${t('rejected')} (${rejected.length})`));
   const ul = h('ul', { class: 'small muted', style: { paddingLeft: '18px' } });
-  for (const c of rejected.slice(0, 80)) ul.append(h('li', { style: { marginBottom: '6px' } }, `${actorName(c.a)} ${RELATIONS[c.relation].label} ${actorName(c.b)} — `, h('i', {}, c.rejectReason ?? 'raison inconnue')));
-  det.append(h('p', { class: 'tiny' }, 'Liens proposés par une IA puis refusés : citation introuvable, acteur absent du document, lien non affirmé, ou règle de prudence. Ils ne vont jamais sur la carte.'), ul);
+  for (const c of rejected.slice(0, 80)) ul.append(h('li', { style: { marginBottom: '6px' } }, `${actorName(c.a)} ${relName(c.relation)} ${actorName(c.b)} — `, h('i', {}, c.rejectReason ?? '?')));
+  det.append(ul);
   const offMap = r.actors.filter((a) => !map.hasPosition(a));
   return h(
     'div',
     {},
-    h('h2', {}, `Liste des liens (${rows.length})`),
-    h('p', { class: 'tiny' }, 'Même contenu que la carte, avec les filtres actuels.'),
-    rows.length ? table : h('p', { class: 'muted small' }, 'Aucun lien visible.'),
-    offMap.length ? h('p', { class: 'tiny' }, `Hors carte (pays inconnu) : ${offMap.map((a) => a.name).join(', ')}`) : null,
+    h('h2', {}, `${t('list')} (${rows.length})`),
+    rows.length ? table : h('p', { class: 'muted small' }, t('none')),
+    offMap.length ? h('p', { class: 'tiny' }, `${t('offmap')} ${offMap.map((a) => a.name).join(', ')}`) : null,
     det,
   );
 }
@@ -369,10 +365,10 @@ function marketsView(): HTMLElement {
   return h(
     'div',
     {},
-    h('h2', {}, 'Marchés de prédiction'),
-    h('div', { class: 'notice info' }, 'Contexte seulement. Une cote Polymarket dit ce que des parieurs anticipent, pas ce qui est vrai. Elle n’est jamais un lien sur la carte. Polymarket n’est pas offert partout : vérifiez la loi de votre pays avant d’y parier.'),
+    h('h2', {}, t('markets')),
+    h('p', { class: 'tiny' }, t('markets.note')),
     list.length === 0
-      ? h('p', { class: 'muted small', style: { marginTop: '12px' } }, app.run ? 'Aucun marché actif trouvé sur ce sujet.' : 'Lancez une recherche.')
+      ? h('p', { class: 'muted small', style: { marginTop: '12px' } }, t('none'))
       : h(
           'div',
           {},
@@ -382,12 +378,11 @@ function marketsView(): HTMLElement {
               { class: 'market' },
               h('div', { class: 'small' }, extLink(m.url, m.question)),
               m.probability !== null
-                ? h('div', {}, h('div', { class: 'bar' }, h('span', { style: { width: `${Math.round(m.probability * 100)}%` } })), h('div', { class: 'tiny' }, `« Oui » coté ${Math.round(m.probability * 100)} %`, m.volume ? ` · volume ${usd(m.volume)}` : '', m.endDate ? ` · échéance ${day(m.endDate.slice(0, 10))}` : ''))
+                ? h('div', {}, h('div', { class: 'bar' }, h('span', { style: { width: `${Math.round(m.probability * 100)}%` } })), h('div', { class: 'tiny' }, t('markets.yes', { p: Math.round(m.probability * 100) }), m.volume ? ` · ${usd(m.volume)}` : '', m.endDate ? ` · ${day(m.endDate.slice(0, 10))}` : ''))
                 : null,
             ),
           ),
         ),
-    h('p', { class: 'tiny', style: { marginTop: '14px' } }, 'Les cours de bourse viendront plus tard : les données gratuites ont souvent des licences restrictives.'),
   );
 }
 
@@ -407,11 +402,10 @@ function historyView(): HTMLElement {
   return h(
     'div',
     {},
-    h('h2', {}, 'Historique'),
-    h('p', { class: 'tiny' }, 'Vos recherches restent sur cet ordinateur. Les ouvrir ne coûte rien : la carte se rejoue.'),
-    app.server?.hasDemo ? h('div', { class: 'card', style: { marginBottom: '10px' } }, h('b', {}, 'Démo'), h('div', { class: 'tiny' }, 'Recherche enregistrée, à rejouer sans clé ni frais.'), h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { type: 'button', class: 'btn small', text: 'Rejouer', onclick: () => open(null) }))) : null,
+    h('h2', {}, t('history')),
+    app.server?.hasDemo ? h('div', { class: 'card', style: { marginBottom: '10px' } }, h('b', {}, t('demo')), h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { type: 'button', class: 'btn small', text: t('replay'), onclick: () => open(null) }))) : null,
     runs.length === 0
-      ? h('p', { class: 'muted small' }, 'Aucune recherche enregistrée.')
+      ? h('p', { class: 'muted small' }, t('none'))
       : h(
           'div',
           { class: 'stack' },
@@ -420,17 +414,17 @@ function historyView(): HTMLElement {
               'div',
               { class: 'card' },
               h('b', {}, r.question),
-              h('div', { class: 'tiny' }, `${new Date(r.createdAt).toLocaleString('fr-CA', { dateStyle: 'medium', timeStyle: 'short' })} · ${plural(r.confirmed, 'lien confirmé', 'liens confirmés')}${r.status === 'en_cours' ? ' · en cours' : r.status === 'arrete' ? ' · arrêtée' : r.status === 'erreur' ? ' · erreur' : ''}`),
+              h('div', { class: 'tiny' }, `${new Date(r.createdAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })} · ${t('n.confirmed', { n: r.confirmed })}${r.status === 'fini' ? '' : ` · ${t(`st.${r.status}` as 'st.en_cours')}`}`),
               h(
                 'div',
                 { class: 'row', style: { marginTop: '8px' } },
-                h('button', { type: 'button', class: 'btn small', text: 'Ouvrir', onclick: () => open(r.id) }),
+                h('button', { type: 'button', class: 'btn small', text: t('open'), onclick: () => open(r.id) }),
                 h('button', {
                   type: 'button',
                   class: 'btn small danger',
-                  text: 'Supprimer',
+                  text: t('delete'),
                   onclick: async () => {
-                    if (!confirm(`Supprimer la recherche « ${r.question} » ? Elle sera effacée de cet ordinateur.`)) return;
+                    if (!confirm(t('delete.confirm', { x: r.question }))) return;
                     try {
                       await api.deleteRun(r.id);
                       app.server = await api.state();

@@ -1,9 +1,9 @@
 import { line, scaleLinear, scaleTime } from 'd3';
-import { RELATIONS } from '../../shared/catalog';
 import type { Actor } from '../../shared/types';
 import { actorName, app } from '../app';
 import { clear, h, s } from '../dom';
 import { day } from '../format';
+import { locale, relName, t as tt } from '../i18n';
 import { yearOf } from './chronologie';
 import type { AddonContext, AddonModule, Why } from './types';
 
@@ -25,12 +25,12 @@ interface Series {
 type Range = '1y' | '5y' | '10y' | 'max';
 
 export const COMMODITIES: { symbol: string; label: string }[] = [
-  { symbol: 'BZ=F', label: 'Pétrole Brent' },
-  { symbol: 'CL=F', label: 'Pétrole WTI' },
-  { symbol: 'NG=F', label: 'Gaz naturel' },
-  { symbol: 'GC=F', label: 'Or' },
-  { symbol: 'ZW=F', label: 'Blé' },
-  { symbol: 'HG=F', label: 'Cuivre' },
+  { symbol: 'BZ=F', label: tt('bo.brent') },
+  { symbol: 'CL=F', label: tt('bo.wti') },
+  { symbol: 'NG=F', label: tt('bo.gas') },
+  { symbol: 'GC=F', label: tt('bo.gold') },
+  { symbol: 'ZW=F', label: tt('bo.wheat') },
+  { symbol: 'HG=F', label: tt('bo.copper') },
   { symbol: '^GSPC', label: 'S&P 500' },
 ];
 
@@ -52,11 +52,11 @@ export function bestTicker(list: Ticker[], country: string): Ticker | null {
 
 function pct(a: number, b: number): string {
   const v = ((b - a) / a) * 100;
-  return `${v >= 0 ? '+' : ''}${v.toLocaleString('fr-CA', { maximumFractionDigits: 1 })} %`;
+  return `${v >= 0 ? '+' : ''}${v.toLocaleString(locale, { maximumFractionDigits: 1 })} %`;
 }
 
 function price(v: number, currency: string): string {
-  return `${v.toLocaleString('fr-CA', { maximumFractionDigits: v < 10 ? 2 : 1 })} ${currency}`;
+  return `${v.toLocaleString(locale, { maximumFractionDigits: v < 10 ? 2 : 1 })} ${currency}`;
 }
 
 function activate(ctx: AddonContext) {
@@ -121,8 +121,8 @@ function activate(ctx: AddonContext) {
   function chart(width: number): SVGSVGElement | HTMLElement {
     const list = [...chosen.entries()].map(([sym, meta], i) => ({ sym, meta, color: COLORS[i], s: load(sym, range) }));
     const ready = list.filter((x): x is typeof x & { s: Series } => !!x.s && !(x.s instanceof Error) && x.s.points.length > 1);
-    if (!list.length) return h('p', { class: 'muted small' }, 'Choisissez une société ou une matière première.');
-    if (!ready.length) return h('p', { class: 'muted small' }, list.some((x) => x.s === null) ? 'Chargement des cours…' : 'Aucun cours disponible.');
+    if (!list.length) return h('p', { class: 'muted small' }, tt('bo.pick'));
+    if (!ready.length) return h('p', { class: 'muted small' }, list.some((x) => x.s === null) ? '…' : tt('none'));
     const W = width;
     const H = 132;
     const pad = { l: 40, r: 120, t: 8, b: 20 };
@@ -136,7 +136,7 @@ function activate(ctx: AddonContext) {
     const vals = norm.flatMap((n) => n.idx.map(([, v]) => v));
     const x = scaleTime().domain([t0, t1]).range([pad.l, W - pad.r]);
     const y = scaleLinear().domain([Math.min(...vals, 100), Math.max(...vals, 100)]).nice().range([H - pad.b, pad.t]);
-    const svg = s('svg', { width: W, height: H, class: 'bourse-chart', role: 'img', 'aria-label': 'Cours en base 100 au début de la période' });
+    const svg = s('svg', { width: W, height: H, class: 'bourse-chart', role: 'img', 'aria-label': tt('bo.base') });
     const grid = s('g', { class: 'axis' });
     for (const v of y.ticks(4)) grid.append(s('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: v === 100 ? 'base' : 'grid' }), s('text', { x: pad.l - 6, y: y(v) + 3, 'text-anchor': 'end' }, String(v)));
     for (const tick of x.ticks(6)) grid.append(s('text', { x: x(tick), y: H - 5, 'text-anchor': 'middle' }, String(tick.getFullYear())));
@@ -151,7 +151,7 @@ function activate(ctx: AddonContext) {
         const t = new Date(Math.floor(yr), Math.round((yr % 1) * 12), 1).getTime();
         if (t < t0 || t > t1) continue;
         const m = s('line', { x1: x(t), x2: x(t), y1: H - pad.b - 8, y2: H - pad.b, class: `mark lvl-${c.level}` });
-        m.append(s('title', {}, `${day(c.eventDate)} · ${actorName(c.a)} ${RELATIONS[c.relation].label} ${actorName(c.b)}`));
+        m.append(s('title', {}, `${day(c.eventDate)} · ${actorName(c.a)} ${relName(c.relation)} ${actorName(c.b)}`));
         m.addEventListener('click', () => ctx.select({ kind: 'edge', id: e.key }));
         marks.append(m);
       }
@@ -181,7 +181,7 @@ function activate(ctx: AddonContext) {
       cross.setAttribute('x2', String(x(t)));
       cross.setAttribute('visibility', 'visible');
       clear(tip);
-      tip.append(h('b', {}, new Date(t).toLocaleDateString('fr-CA', { year: 'numeric', month: 'short', day: 'numeric' })));
+      tip.append(h('b', {}, new Date(t).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })));
       for (const n of norm) {
         const i = Math.max(0, n.pts.findIndex(([pt]) => pt >= t));
         const [, v] = n.pts[i] ?? n.pts[n.pts.length - 1];
@@ -227,16 +227,16 @@ function activate(ctx: AddonContext) {
       h(
         'div',
         { class: 'bourse-wrap' },
-        h('div', {}, h('div', { class: 'row chips', style: { marginBottom: '6px' } }, rangeBtn('1y', '1 an'), rangeBtn('5y', '5 ans'), rangeBtn('10y', '10 ans'), rangeBtn('max', 'Tout')), chart(width)),
+        h('div', {}, h('div', { class: 'row chips', style: { marginBottom: '6px' } }, rangeBtn('1y', tt('bo.y', { n: 1 })), rangeBtn('5y', tt('bo.y', { n: 5 })), rangeBtn('10y', tt('bo.y', { n: 10 })), rangeBtn('max', tt('all'))), chart(width)),
         h(
           'div',
           { class: 'bourse-side' },
-          h('div', { class: 'tiny' }, 'Sociétés de la recherche', pending ? ` · ${pending} en cours…` : ''),
+          h('div', { class: 'tiny' }, tt('bo.companies'), pending ? ' …' : ''),
           h('div', { class: 'chips' }, ...listed.filter((x) => x.t?.yahoo).map(({ a, t }) => chip(t!.yahoo!, a.name, a.id, `${t!.symbol} · ${t!.exchange}`))),
-          listed.length && !pending && !listed.some((x) => x.t?.yahoo) ? h('p', { class: 'tiny' }, 'Aucune société cotée trouvée.') : null,
-          h('div', { class: 'tiny', style: { marginTop: '8px' } }, 'Matières premières et indices'),
+          listed.length && !pending && !listed.some((x) => x.t?.yahoo) ? h('p', { class: 'tiny' }, tt('none')) : null,
+          h('div', { class: 'tiny', style: { marginTop: '8px' } }, tt('bo.commodities')),
           h('div', { class: 'chips' }, ...COMMODITIES.map((c) => chip(c.symbol, c.label))),
-          h('p', { class: 'tiny muted', style: { marginTop: '8px' } }, 'Cours de Yahoo Finance (service non officiel), à titre indicatif. Base 100 au début de la période.'),
+          h('p', { class: 'tiny muted', style: { marginTop: '8px' } }, tt('bo.src')),
         ),
       ),
     );
@@ -254,13 +254,13 @@ function activate(ctx: AddonContext) {
   // Fiche d'un acteur : sa cotation et l'évolution sur un an.
   function actorSection(a: Actor): HTMLElement | null {
     if (a.type !== 'entreprise' || !a.info?.qid) return null;
-    const box = h('section', { class: 'fiche bourse-fiche' }, h('div', { class: 'kicker' }, 'En bourse'));
+    const box = h('section', { class: 'fiche bourse-fiche' }, h('div', { class: 'kicker' }, tt('mod.bourse')));
     const fill = () => {
       const t = tickerOf(a);
       clear(box);
-      box.append(h('div', { class: 'kicker' }, 'En bourse'));
-      if (t === undefined) return void box.append(h('p', { class: 'tiny' }, 'Recherche de la cotation…'));
-      if (!t?.yahoo) return void box.append(h('p', { class: 'tiny' }, 'Pas de cotation connue (société non cotée ou absente de Wikidata).'));
+      box.append(h('div', { class: 'kicker' }, tt('mod.bourse')));
+      if (t === undefined) return void box.append(h('p', { class: 'tiny' }, '…'));
+      if (!t?.yahoo) return void box.append(h('p', { class: 'tiny' }, tt('bo.none')));
       const sr = load(t.yahoo, '1y');
       if (sr === null) return void box.append(h('p', { class: 'tiny' }, `${t.symbol} · ${t.exchange} · chargement…`));
       if (sr instanceof Error) return void box.append(h('p', { class: 'tiny' }, `${t.symbol} · ${t.exchange} · ${sr.message}`));
@@ -271,13 +271,13 @@ function activate(ctx: AddonContext) {
       const ys = scaleLinear().domain([Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]).range([28, 2]);
       const spark = s('svg', { width: 120, height: 30, class: 'spark', 'aria-hidden': 'true' }, s('path', { d: line<[number, number]>().x(([t]) => xs(t)).y(([, v]) => ys(v))(pts) ?? '' }));
       box.append(
-        h('div', { class: 'row' }, h('b', {}, price(last, sr.currency)), h('span', { class: last >= first ? 'up' : 'down' }, `${pct(first, last)} sur un an`), h('span', { class: 'spacer' }), spark),
+        h('div', { class: 'row' }, h('b', {}, price(last, sr.currency)), h('span', { class: last >= first ? 'up' : 'down' }, `${pct(first, last)} · ${tt('bo.y', { n: 1 })}`), h('span', { class: 'spacer' }), spark),
         h('div', { class: 'tiny' }, `${t.symbol} · ${sr.exchange || t.exchange}`),
         h('button', {
           type: 'button',
           class: 'btn small',
           style: { marginTop: '8px' },
-          text: chosen.has(t.yahoo) ? 'Voir dans le panneau Bourse' : 'Suivre dans le panneau Bourse',
+          text: tt('bo.follow'),
           onclick: () => {
             if (!chosen.has(t.yahoo!) && chosen.size < MAX_SERIES) chosen.set(t.yahoo!, { label: a.name, actorId: a.id });
             ctx.openDock();
@@ -304,20 +304,20 @@ function activate(ctx: AddonContext) {
     return box;
   }
 
-  return { dock: { title: 'Bourse', render }, actorSection };
+  return { dock: { title: tt('mod.bourse'), render }, actorSection };
 }
 
 export const bourse: AddonModule = {
   manifest: {
     id: 'bourse',
-    name: 'Bourse',
-    description: 'Les cours des sociétés de la recherche et des matières premières (pétrole, gaz, blé, or…), avec les liens datés en repères. Aussi dans la fiche de chaque société cotée. Source non officielle (Yahoo Finance), pour un usage personnel seulement : cours indicatifs, parfois en retard.',
+    name: tt('mod.bourse'),
+    description: tt('mod.bourse.d'),
     author: 'GeopolMe',
     version: '1.0.0',
     apiVersion: 1,
     tags: ['marchés', 'économie'],
     network: [
-      { host: 'query1.finance.yahoo.com', why: 'cours des actions et des matières premières (service non officiel)' },
+      { host: 'query1.finance.yahoo.com', why: tt('bo.why') },
       { host: 'www.wikidata.org', why: 'symbole boursier de chaque société' },
     ],
   },

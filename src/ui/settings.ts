@@ -3,6 +3,9 @@ import { api, type ProviderState, type ServerState, type Team } from '../api';
 import { app, invalidate } from '../app';
 import { byId, clear, extLink, h, toast } from '../dom';
 import { shortModel } from '../format';
+import { t } from '../i18n';
+
+const label = (p: ProviderState) => (p.id === 'ollama' ? t('prov.ollama') : p.id === 'compatible' ? t('prov.compatible') : p.label);
 
 const dialog = () => byId<HTMLDialogElement>('settings');
 let draft: Team | null = null;
@@ -47,9 +50,9 @@ function render(): void {
 
   const body = h('div', { class: 'settings-body' });
   body.append(
-    h('div', { class: 'row' }, h('h2', { style: { margin: 0, fontSize: '18px' } }, 'Réglages'), h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'btn small', text: 'Fermer', onclick: () => dialog().close() })),
-    h('p', { class: 'small muted' }, 'Vos clés restent sur cet ordinateur, dans ~/.config/geopolme (lisible par vous seul). Elles ne vont qu’au fournisseur concerné, jamais ailleurs. Chaque recherche est payée sur vos propres comptes.'),
-    h('h3', {}, 'Fournisseurs d’IA'),
+    h('div', { class: 'row' }, h('h2', { style: { margin: 0, fontSize: '18px' } }, t('settings')), h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'btn small', text: t('close'), onclick: () => dialog().close() })),
+    h('p', { class: 'tiny' }, t('set.keys')),
+    h('h3', {}, t('set.providers')),
     h('div', { class: 'providers' }, ...s.providers.map(providerCard)),
   );
 
@@ -65,21 +68,21 @@ function render(): void {
     return sel;
   };
   const grid = h('div', { class: 'team' });
-  grid.append(h('span', { class: 'lbl' }, 'Chef d’équipe'), pick(team.chef, (r) => (team.chef = r), '— choisir —'));
+  grid.append(h('span', { class: 'lbl' }, t('role.chef')), pick(team.chef, (r) => (team.chef = r), '—'));
   for (let i = 0; i < 5; i++) {
     grid.append(
-      h('span', { class: 'lbl' }, `Chercheur ${i + 1}`),
+      h('span', { class: 'lbl' }, `${t('role.chercheur')} ${i + 1}`),
       pick(team.chercheurs[i] ?? null, (r) => {
         const list = [...team.chercheurs];
         if (r) list[i] = r;
         else list.splice(i, 1);
         team.chercheurs = list.filter(Boolean);
         render();
-      }, i === 0 ? 'comme le chef' : 'comme le chercheur 1'),
+      }, i === 0 ? t('set.likeChef') : t('set.like1')),
     );
   }
-  grid.append(h('span', { class: 'lbl' }, 'Vérificateur'), pick(team.verificateur, (r) => (team.verificateur = r), 'comme le chef'));
-  grid.append(h('span', { class: 'lbl' }, 'Contradicteur'), pick(team.contradicteur, (r) => (team.contradicteur = r), 'aucun'));
+  grid.append(h('span', { class: 'lbl' }, t('role.verificateur')), pick(team.verificateur, (r) => (team.verificateur = r), t('set.likeChef')));
+  grid.append(h('span', { class: 'lbl' }, t('role.contradicteur')), pick(team.contradicteur, (r) => (team.contradicteur = r), '—'));
 
   // Prix manquants
   const used = [team.chef, ...team.chercheurs, team.verificateur, team.contradicteur].filter((r): r is ModelRef => !!r);
@@ -88,37 +91,35 @@ function render(): void {
   const priceRows = h('div', { class: 'stack' });
   for (const k of unknown) {
     const p = prices[k] ?? { in: 0, out: 0 };
-    const inp = h('input', { type: 'number', min: 0, max: 1000, step: 0.01, value: p.in, 'aria-label': `Prix d’entrée de ${k}` });
-    const out = h('input', { type: 'number', min: 0, max: 1000, step: 0.01, value: p.out, 'aria-label': `Prix de sortie de ${k}` });
+    const inp = h('input', { type: 'number', min: 0, max: 1000, step: 0.01, value: p.in, 'aria-label': `${t('set.in')} ${k}` });
+    const out = h('input', { type: 'number', min: 0, max: 1000, step: 0.01, value: p.out, 'aria-label': `${t('set.out')} ${k}` });
     const upd = () => (prices[k] = { in: Number(inp.value) || 0, out: Number(out.value) || 0 });
     inp.addEventListener('input', upd);
     out.addEventListener('input', upd);
-    priceRows.append(h('div', { class: 'row' }, h('span', { class: 'small', style: { flex: '1 1 200px' } }, shortModel(k)), h('label', { class: 'tiny' }, 'entrée $/M', inp), h('label', { class: 'tiny' }, 'sortie $/M', out)));
+    priceRows.append(h('div', { class: 'row' }, h('span', { class: 'small', style: { flex: '1 1 200px' } }, shortModel(k)), h('label', { class: 'tiny' }, t('set.in'), inp), h('label', { class: 'tiny' }, t('set.out'), out)));
   }
 
-  const budget = h('input', { type: 'number', min: 10000, max: 20000000, step: 10000, value: s.budgetTokens, 'aria-label': 'Budget de jetons par recherche' });
+  const budget = h('input', { type: 'number', min: 10000, max: 20000000, step: 10000, value: s.budgetTokens, 'aria-label': t('set.budget') });
 
   body.append(
-    h('h3', {}, 'Équipe d’agents'),
-    h('p', { class: 'tiny' }, 'Mélanger les fournisseurs rend la vérification plus indépendante : un lien trouvé par un modèle et confirmé par un autre vaut plus.'),
+    h('h3', {}, t('set.team')),
     grid,
-    ...(unknown.length ? [h('div', {}, h('h3', {}, 'Prix à préciser (dollars US par million de jetons)'), priceRows)] : []),
-    h('h3', {}, 'Budget'),
-    h('label', { class: 'field' }, 'Arrêt automatique d’une recherche au-delà de ce nombre de jetons', budget),
+    ...(unknown.length ? [h('div', {}, h('h3', {}, t('set.prices')), priceRows)] : []),
+    h('label', { class: 'field' }, t('set.budget'), budget),
     h(
       'div',
       { class: 'row', style: { marginTop: '14px' } },
       h('button', {
         type: 'button',
         class: 'btn primary',
-        text: 'Enregistrer l’équipe',
-        onclick: () => act(() => api.saveSettings({ team, prices, budgetTokens: Math.round(Number(budget.value)) || s.budgetTokens }), 'Réglages enregistrés.'),
+        text: t('save'),
+        onclick: () => act(() => api.saveSettings({ team, prices, budgetTokens: Math.round(Number(budget.value)) || s.budgetTokens }), t('saved')),
       }),
     ),
-    h('h3', {}, 'Sites masqués'),
+    h('h3', {}, t('set.blocked')),
     s.blockedDomains.length
-      ? h('div', { class: 'chips' }, ...s.blockedDomains.map((d) => h('button', { type: 'button', class: 'chip', title: 'Retirer de la liste', text: `${d} ×`, onclick: () => act(() => api.unblock(d)) })))
-      : h('p', { class: 'tiny' }, 'Aucun. Le bouton « Masquer » d’un lien ajoute son site ici.'),
+      ? h('div', { class: 'chips' }, ...s.blockedDomains.map((d) => h('button', { type: 'button', class: 'chip', title: t('remove'), text: `${d} ×`, onclick: () => act(() => api.unblock(d)) })))
+      : h('p', { class: 'tiny' }, '—'),
   );
   root.append(body);
 }
@@ -130,28 +131,28 @@ function isLocalRef(k: string, s: ServerState): boolean {
 
 function providerCard(p: ProviderState): HTMLElement {
   const status = p.ready
-    ? h('span', { class: 'status ok' }, `Prêt · ${p.models.length} modèle(s)`)
+    ? h('span', { class: 'status ok' }, t('prov.ready', { n: p.models.length }))
     : p.error
       ? h('span', { class: 'status err' }, p.error)
-      : h('span', { class: 'status tiny' }, p.needsKey && !p.hasKey && !p.localAuth ? 'Pas de clé' : 'Non vérifié');
-  const key = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: p.keyHint ?? 'Clé API', 'aria-label': `Clé de ${p.label}` });
-  const url = p.editableUrl ? h('input', { type: 'url', value: p.baseUrl, 'aria-label': `Adresse de ${p.label}` }) : null;
+      : h('span', { class: 'status tiny' }, p.needsKey && !p.hasKey && !p.localAuth ? t('prov.noKey') : t('prov.unchecked'));
+  const key = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: p.keyHint ?? t('prov.key'), 'aria-label': `${t('prov.key')} ${label(p)}` });
+  const url = p.editableUrl ? h('input', { type: 'url', value: p.baseUrl, 'aria-label': `URL ${label(p)}` }) : null;
   const local = p.id === 'anthropic' ? h('input', { type: 'checkbox', checked: p.localAuth }) : null;
   return h(
     'div',
     { class: 'provider' },
-    h('div', { class: 'row' }, h('b', {}, p.label), h('span', { class: 'spacer' }), status),
+    h('div', { class: 'row' }, h('b', {}, label(p)), h('span', { class: 'spacer' }), status),
     p.needsKey ? key : null,
     url,
-    local ? h('label', { class: 'tiny row' }, local, 'Utiliser ma connexion locale (ant auth login) au lieu d’une clé') : null,
-    p.keyHelp ? h('div', { class: 'tiny' }, /^https?:/.test(p.keyHelp) ? extLink(p.keyHelp, 'Où trouver une clé') : p.keyHelp) : null,
+    local ? h('label', { class: 'tiny row' }, local, t('prov.local')) : null,
+    p.keyHelp ? h('div', { class: 'tiny' }, /^https?:/.test(p.keyHelp) ? extLink(p.keyHelp, t('prov.where')) : p.keyHelp) : null,
     h(
       'div',
       { class: 'row' },
       h('button', {
         type: 'button',
         class: 'btn small',
-        text: 'Enregistrer et tester',
+        text: t('prov.test'),
         onclick: () =>
           act(async () => {
             const body: { key?: string; baseUrl?: string; localAuth?: boolean } = {};
@@ -163,7 +164,7 @@ function providerCard(p: ProviderState): HTMLElement {
             return api.testProvider(p.id);
           }),
       }),
-      p.hasKey || p.localAuth ? h('button', { type: 'button', class: 'btn small danger', text: 'Retirer', onclick: () => act(() => api.removeProvider(p.id), `${p.label} retiré.`) }) : null,
+      p.hasKey || p.localAuth ? h('button', { type: 'button', class: 'btn small danger', text: t('remove'), onclick: () => act(() => api.removeProvider(p.id)) }) : null,
     ),
   );
 }

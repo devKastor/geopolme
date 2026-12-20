@@ -2,7 +2,7 @@
 services:
   geopolme:
     build: .
-    image: geopolme:0.1.0
+    image: geopolme:0.2.0
     # Publié sur cet ordinateur seulement, jamais sur le réseau.
     ports:
       - "127.0.0.1:5199:5199"

@@ -1,6 +1,6 @@
 {
   "name": "geopolme",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Carte du monde où des agents IA tracent les liens sourcés d'un sujet",
   "type": "module",
@@ -10,7 +10,7 @@
     "start": "vite build && NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "build:demo": "VITE_GEOPOLME_STATIC=1 vite build --base ./ --outDir dist-demo && cp demo/demo.json dist-demo/demo.json"
+    "build:demo": "VITE_GEOPOLME_STATIC=1 vite build --base ./ --outDir dist-demo && cp demo/demo.json demo/demo.en.json dist-demo/"
   },
   "engines": {
     "node": ">=20"

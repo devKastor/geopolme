@@ -1,5 +1,6 @@
 import { app, actorName } from '../app';
 import { clear, h } from '../dom';
+import { t } from '../i18n';
 import { pairKey } from '../model';
 import { yearOf } from './chronologie';
 import type { AddonContext, AddonModule, Why } from './types';
@@ -43,13 +44,13 @@ export function chapterEnd(ch: Chapter, claimYears: Map<string, number>): number
 export const recit: AddonModule = {
   manifest: {
     id: 'recit',
-    name: 'Récit',
-    description: 'Raconte la recherche dans l’ordre du temps, en chapitres courts. Chaque chapitre allume ses liens sur la carte. Le récit est écrit par votre modèle « chef », à partir des seuls liens vérifiés.',
+    name: t('mod.recit'),
+    description: t('mod.recit.d'),
     author: 'GeopolMe',
     version: '0.1.0',
     apiVersion: 1,
     tags: ['récit', 'histoire', 'enseignement'],
-    network: [{ host: 'votre fournisseur d’IA', why: 'écrire le récit (une fois par recherche, gardé ensuite sur l’ordinateur)' }],
+    network: [{ host: t('rc.host'), why: t('rc.why') }],
   },
   activate(ctx: AddonContext) {
     let runId: string | null = null;
@@ -132,16 +133,15 @@ export const recit: AddonModule = {
       if (!run) return;
       root.classList.toggle('open', index >= 0);
       if (run.status === 'en_cours' && app.mode !== 'replay') {
-        root.append(h('p', { class: 'small muted' }, 'Le récit s’écrira à la fin de la recherche.'));
+        root.append(h('p', { class: 'small muted' }, t('rc.later')));
         return;
       }
       if (!story) {
         const n = run.claims.filter((c) => c.status === 'confirmee' || c.status === 'mention').length;
-        const chef = app.server?.team?.chef ? `${app.server.team.chef.model}` : 'votre modèle « chef »';
         root.append(
-          h('div', { class: 'story-head' }, h('strong', null, 'Récit'), h('span', { class: 'tiny' }, `${n} lien(s) vérifié(s)`)),
-          h('p', { class: 'small muted' }, `${chef} raconte cette recherche en chapitres, dans l’ordre du temps, à partir des seuls liens vérifiés. Un seul appel, quelques cents sur votre compte. Le récit est gardé ensuite.`),
-          h('button', { type: 'button', class: 'btn primary small', disabled: busy || !n, onclick: () => void write() }, busy ? 'Écriture du récit…' : 'Écrire le récit'),
+          h('div', { class: 'story-head' }, h('strong', null, t('mod.recit')), h('span', { class: 'tiny' }, t('n.link', { n }))),
+          h('p', { class: 'tiny' }, t('rc.cost')),
+          h('button', { type: 'button', class: 'btn primary small', disabled: busy || !n, onclick: () => void write() }, busy ? '…' : t('rc.write')),
         );
       } else {
         const chs = story.chapters;
@@ -151,7 +151,7 @@ export const recit: AddonModule = {
             'div',
             { class: 'story-head' },
             h('strong', null, ch ? ch.title : story.title),
-            h('span', { class: 'tiny' }, ch ? [years(ch), `${index + 1} / ${chs.length}`].filter(Boolean).join(' · ') : `${chs.length} chapitres · ${story.model}`),
+            h('span', { class: 'tiny' }, ch ? [years(ch), `${index + 1} / ${chs.length}`].filter(Boolean).join(' · ') : t('rc.n', { n: chs.length })),
           ),
         );
         if (ch) {
@@ -161,10 +161,10 @@ export const recit: AddonModule = {
               'div',
               { class: 'story-actors' },
               ...ch.actors.slice(0, 8).map((id) => h('button', { type: 'button', class: 'chip', onclick: () => ctx.select({ kind: 'actor', id }) }, actorName(id))),
-              h('button', { type: 'button', class: 'chip example', title: 'Voir les sources du premier lien', onclick: () => {
+              h('button', { type: 'button', class: 'chip example', onclick: () => {
                 const c = app.run?.claims.find((x) => x.id === ch.claims[0]);
                 if (c) ctx.select({ kind: 'edge', id: pairKey(c.a, c.b) });
-              } }, `Sources (${ch.claims.length})`),
+              } }, `${t('sources')} (${ch.claims.length})`),
             ),
           );
         } else {
@@ -174,16 +174,16 @@ export const recit: AddonModule = {
           h(
             'div',
             { class: 'story-nav' },
-            h('button', { type: 'button', class: 'btn small', disabled: index < 0, onclick: () => go(index - 1), 'aria-label': 'Chapitre précédent' }, '‹ Précédent'),
+            h('button', { type: 'button', class: 'btn small', disabled: index < 0, onclick: () => go(index - 1), 'aria-label': t('rc.prev') }, `‹ ${t('rc.prev')}`),
             h('div', { class: 'story-dots', 'aria-hidden': 'true' }, ...chs.map((_, i) => h('span', { class: i === index ? 'on' : i < index ? 'done' : '' }))),
             index < chs.length - 1
-              ? h('button', { type: 'button', class: 'btn primary small', onclick: () => go(index + 1), 'aria-label': 'Chapitre suivant' }, index < 0 ? 'Commencer ›' : 'Suivant ›')
-              : h('button', { type: 'button', class: 'btn small', onclick: () => go(-1) }, 'Sommaire'),
+              ? h('button', { type: 'button', class: 'btn primary small', onclick: () => go(index + 1), 'aria-label': t('rc.next') }, index < 0 ? `${t('rc.start')} ›` : `${t('rc.next')} ›`)
+              : h('button', { type: 'button', class: 'btn small', onclick: () => go(-1) }, t('rc.toc')),
           ),
         );
         if (stale || error) {
           root.append(
-            h('p', { class: 'tiny' }, stale ? 'De nouveaux liens ont été trouvés depuis ce récit. ' : '', h('button', { type: 'button', class: 'linklike', disabled: busy, onclick: () => void write() }, busy ? 'Écriture…' : 'Réécrire le récit')),
+            h('p', { class: 'tiny' }, stale ? `${t('rc.stale')} ` : '', h('button', { type: 'button', class: 'linklike', disabled: busy, onclick: () => void write() }, busy ? '…' : t('rc.rewrite'))),
           );
         }
       }

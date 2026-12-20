@@ -1,9 +1,9 @@
 import { brushX, scaleLinear, select as d3select } from 'd3';
-import { RELATIONS } from '../../shared/catalog';
 import type { Claim } from '../../shared/types';
 import { app, actorName } from '../app';
 import { clear, h, s } from '../dom';
 import { day } from '../format';
+import { relName, t } from '../i18n';
 import { buildEdges } from '../model';
 import type { AddonContext, AddonModule, Why } from './types';
 
@@ -79,7 +79,7 @@ function activate(ctx: AddonContext) {
     lastKey = key;
     clear(el);
     if (list.length < 2) {
-      el.append(h('p', { class: 'muted small' }, list.length ? 'Un seul lien daté : pas encore de frise.' : 'Aucun lien daté pour le moment. La frise se remplit au fil de la recherche.'));
+      el.append(h('p', { class: 'muted small' }, t('none')));
       return;
     }
     const min = Math.floor(list[0].t);
@@ -89,7 +89,7 @@ function activate(ctx: AddonContext) {
     const W = Math.max(320, Math.round(el.clientWidth * 0.62));
     const H = 150;
     const x = scaleLinear().domain([min, max]).range([16, W - 16]);
-    const svg = s('svg', { width: W, height: H, class: 'chrono', role: 'img', 'aria-label': `Frise de ${min} à ${max}, ${list.length} liens datés` });
+    const svg = s('svg', { width: W, height: H, class: 'chrono', role: 'img', 'aria-label': `${t('mod.chronologie')} ${min}–${max}` });
 
     // Axe : années rondes.
     const axis = s('g', { class: 'axis', transform: `translate(0,${H - 22})` });
@@ -116,7 +116,7 @@ function activate(ctx: AddonContext) {
         class: `dot${inRange ? '' : ' out'}${sel ? ' sel' : ''}`,
         style: `fill:${it.claim.status === 'proposee' ? 'var(--text-3)' : LEVEL_VAR[it.claim.level]}`,
       });
-      dot.append(s('title', {}, `${day(it.claim.eventDate)} · ${actorName(it.claim.a)} ${RELATIONS[it.claim.relation].label} ${actorName(it.claim.b)}`));
+      dot.append(s('title', {}, `${day(it.claim.eventDate)} · ${actorName(it.claim.a)} ${relName(it.claim.relation)} ${actorName(it.claim.b)}`));
       dot.addEventListener('click', () => ctx.select({ kind: 'edge', id: it.edge }));
       dots.append(dot);
     }
@@ -151,7 +151,7 @@ function activate(ctx: AddonContext) {
             { type: 'button', class: sel ? 'sel' : '', onclick: () => ctx.select({ kind: 'edge', id: it.edge }) },
             h('span', { class: 'when' }, day(it.claim.eventDate)),
             h('span', { class: 'sw', style: { background: LEVEL_VAR[it.claim.level] } }),
-            `${actorName(it.claim.a)} ${RELATIONS[it.claim.relation].label} ${actorName(it.claim.b)}`,
+            `${actorName(it.claim.a)} ${relName(it.claim.relation)} ${actorName(it.claim.b)}`,
           ),
         ),
       );
@@ -168,28 +168,28 @@ function activate(ctx: AddonContext) {
           h(
             'div',
             { class: 'row chrono-bar' },
-            h('button', { type: 'button', class: 'btn small primary', text: playing ? 'Arrêter' : 'Raconter', onclick: () => (playing ? stop() : play(min, max)) }),
+            h('button', { type: 'button', class: 'btn small primary', text: playing ? t('run.stop') : t('chr.play'), onclick: () => (playing ? stop() : play(min, max)) }),
             h('span', { class: 'small' }, app.filters.years ? `${lo} – ${hi}` : `${min} – ${max - 1}`),
-            app.filters.years && !playing ? h('button', { type: 'button', class: 'linklike small', text: 'Toute la période', onclick: () => ctx.setYears(null) }) : null,
+            app.filters.years && !playing ? h('button', { type: 'button', class: 'linklike small', text: t('all'), onclick: () => ctx.setYears(null) }) : null,
             h('span', { class: 'spacer' }),
-            h('span', { class: 'tiny' }, `${list.length} liens datés${undated ? ` · ${undated} sans date` : ''}`),
+            h('span', { class: 'tiny' }, t('chr.dated', { n: list.length })),
           ),
           svg,
         ),
-        h('div', { class: 'chrono-side' }, h('div', { class: 'tiny', style: { marginBottom: '4px' } }, `${shown.length} dans la période`), ol),
+        h('div', { class: 'chrono-side' }, h('div', { class: 'tiny', style: { marginBottom: '4px' } }, t('chr.shown', { n: shown.length })), ol),
       ),
     );
     ol.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   }
 
-  return { dock: { title: 'Chronologie', render }, deactivate: stop };
+  return { dock: { title: t('mod.chronologie'), render }, deactivate: stop };
 }
 
 export const chronologie: AddonModule = {
   manifest: {
     id: 'chronologie',
-    name: 'Chronologie',
-    description: 'Une frise des liens datés sous la carte. Glissez pour choisir une période ; « Raconter » fait défiler les années et la carte se dessine au fil du temps.',
+    name: t('mod.chronologie'),
+    description: t('mod.chronologie.d'),
     author: 'GeopolMe',
     version: '1.0.0',
     apiVersion: 1,

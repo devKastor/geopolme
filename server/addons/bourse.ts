@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import { z } from 'zod';
 import { HttpError } from '../http';
 import { wmJson } from '../sources/wikimedia';
@@ -63,7 +64,7 @@ function wd(params: Record<string, string>): URL {
 // Cotations de plusieurs sociétés en deux appels Wikidata (50 entités au plus par appel).
 export async function tickersOf(qids: string[]): Promise<Record<string, Ticker[]>> {
   const ids = [...new Set(qids)].slice(0, 50);
-  if (!ids.length || ids.some((q) => !/^Q\d{1,12}$/.test(q))) throw new HttpError(400, 'Identifiants Wikidata invalides.');
+  if (!ids.length || ids.some((q) => !/^Q\d{1,12}$/.test(q))) throw new HttpError(400, L('Identifiants Wikidata invalides.', 'Invalid Wikidata ids.'));
   const todo = ids.filter((q) => !tickerCache.has(q));
   if (todo.length) {
     const j = (await wmJson(wd({ action: 'wbgetentities', ids: todo.join('|'), props: 'claims' }))) as { entities?: Record<string, { claims?: Claims }> };
@@ -128,7 +129,7 @@ const seriesCache = new Map<string, { at: number; s: Series }>();
 
 export async function series(symbolRaw: string, range: (typeof RANGES)[number]): Promise<Series> {
   const ok = SymbolSchema.safeParse(symbolRaw);
-  if (!ok.success) throw new HttpError(400, 'Symbole boursier invalide.');
+  if (!ok.success) throw new HttpError(400, L('Symbole boursier invalide.', 'Invalid ticker.'));
   const symbol = ok.data.toUpperCase();
   const key = `${symbol}|${range}`;
   const hit = seriesCache.get(key);
@@ -137,10 +138,10 @@ export async function series(symbolRaw: string, range: (typeof RANGES)[number]):
   u.searchParams.set('range', range);
   u.searchParams.set('interval', range === '1y' ? '1d' : range === '5y' ? '1wk' : '1mo');
   const res = await fetch(u, { headers: { 'user-agent': 'GeopolMe/0.1 (prototype local)' }, signal: AbortSignal.timeout(15_000) });
-  if (res.status === 404) throw new HttpError(404, `Aucun cours pour ${symbol}.`);
-  if (!res.ok) throw new HttpError(502, `Cours indisponibles (${res.status}).`);
+  if (res.status === 404) throw new HttpError(404, L(`Aucun cours pour ${symbol}.`, `No prices for ${symbol}.`));
+  if (!res.ok) throw new HttpError(502, L(`Cours indisponibles (${res.status}).`, `Prices unavailable (${res.status}).`));
   const r = ChartSchema.parse(await res.json()).chart.result?.[0];
-  if (!r?.timestamp) throw new HttpError(404, `Aucun cours pour ${symbol}.`);
+  if (!r?.timestamp) throw new HttpError(404, L(`Aucun cours pour ${symbol}.`, `No prices for ${symbol}.`));
   const close = r.indicators.quote[0]?.close ?? [];
   const points: [number, number][] = [];
   r.timestamp.forEach((t, i) => {

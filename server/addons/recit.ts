@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 // Module « Récit » : raconte une recherche dans l'ordre du temps, en chapitres.
 // Le récit ne s'appuie que sur les liens vérifiés de la recherche : chaque chapitre cite ses liens,
 // et un chapitre sans lien valide est retiré. Le résultat est gardé sur l'ordinateur (un appel par recherche).
@@ -95,7 +96,7 @@ function promptOf(run: RunState): string {
 // Nettoie la réponse du modèle : seuls restent les liens qui existent, et les chapitres qui en citent.
 export function coerceStory(data: unknown, run: RunState): Pick<Story, 'title' | 'chapters'> {
   const parsed = StoryOut.safeParse(data);
-  if (!parsed.success) throw new HttpError(502, 'Le modèle a rendu un récit illisible.');
+  if (!parsed.success) throw new HttpError(502, L('Le modèle a rendu un récit illisible.', 'The model returned an unreadable story.'));
   const byId = new Map(storyClaims(run).map((c) => [c.id, c]));
   const yr = (n: number | null) => (n !== null && Number.isInteger(n) && n > -3000 && n < 2200 ? n : null);
   const chapters = parsed.data.chapters
@@ -106,12 +107,12 @@ export function coerceStory(data: unknown, run: RunState): Pick<Story, 'title' |
     })
     .filter((ch) => ch.claims.length && ch.title && ch.text)
     .slice(0, 9);
-  if (!chapters.length) throw new HttpError(502, 'Le modèle n’a cité aucun lien de la recherche : récit refusé.');
+  if (!chapters.length) throw new HttpError(502, L('Le modèle n’a cité aucun lien de la recherche : récit refusé.', 'The model cited no link from the search: story refused.'));
   return { title: parsed.data.title.trim().slice(0, 120) || run.question, chapters };
 }
 
 function file(runId: string): string {
-  if (!ID.test(runId)) throw new HttpError(400, 'Identifiant invalide');
+  if (!ID.test(runId)) throw new HttpError(400, L('Identifiant invalide', 'Invalid id'));
   return path.join(DIR, `${runId}.json`);
 }
 
@@ -125,8 +126,8 @@ export function savedStory(runId: string): Story | null {
 }
 
 export async function writeStory(run: RunState, ref: ModelRef, label: string): Promise<{ story: Story; usage: TokenUsage }> {
-  if (run.status === 'en_cours') throw new HttpError(409, 'Attendez la fin de la recherche.');
-  if (!storyClaims(run).length) throw new HttpError(422, 'Aucun lien vérifié à raconter.');
+  if (run.status === 'en_cours') throw new HttpError(409, L('Attendez la fin de la recherche.', 'Wait for the search to end.'));
+  if (!storyClaims(run).length) throw new HttpError(422, L('Aucun lien vérifié à raconter.', 'No verified link to tell.'));
   const { data, usage } = await callJson(ref, { system: SYSTEM, user: promptOf(run), schema: StoryOut, effort: 'medium' });
   const story: Story = { runId: run.id, hash: storyHash(run), model: label, createdAt: Date.now(), ...coerceStory(data, run) };
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });

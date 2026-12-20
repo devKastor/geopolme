@@ -74,6 +74,7 @@ export interface Claim {
   relation: RelationId;
   label: string;
   quote: string;
+  quoteTr?: string; // traduction de l'extrait dans la langue de la recherche
   summary: string;
   eventDate: string | null;
   sourceId: string;
@@ -153,6 +154,7 @@ export interface RunMeta {
   status: RunStatus;
   message?: string;
   plan: Plan;
+  lang?: 'fr' | 'en'; // langue des résultats (titres, résumés, récit)
   demo?: { note: string };
 }
 

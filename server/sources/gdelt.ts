@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import { z } from 'zod';
 
 // GDELT : actualité mondiale, libre pour tout usage (citer la source).
@@ -37,9 +38,9 @@ export function gdeltDay(seendate?: string): string | null {
 
 export function gdeltArticles(query: string, max = 10, signal?: AbortSignal): Promise<{ articles: GdeltArticle[]; note?: string }> {
   const q = cleanQuery(query);
-  if (!q) return Promise.resolve({ articles: [], note: 'requête vide' });
+  if (!q) return Promise.resolve({ articles: [], note: L('requête vide', 'empty query') });
   const run = async () => {
-    if (gdeltPaused()) return { articles: [], note: 'GDELT en pause (limite atteinte)' };
+    if (gdeltPaused()) return { articles: [], note: L('GDELT en pause (limite atteinte)', 'GDELT paused (rate limit)') };
     const wait = nextAt - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     nextAt = Date.now() + 5_500;
@@ -55,7 +56,7 @@ export function gdeltArticles(query: string, max = 10, signal?: AbortSignal): Pr
       const text = await res.text();
       if (res.status === 429) {
         pausedUntil = Date.now() + 120_000;
-        return { articles: [], note: 'GDELT refuse pour l’instant (trop de requêtes)' };
+        return { articles: [], note: L('GDELT refuse pour l’instant (trop de requêtes)', 'GDELT refuses for now (too many requests)') };
       }
       let json: unknown;
       try {
@@ -66,7 +67,7 @@ export function gdeltArticles(query: string, max = 10, signal?: AbortSignal): Pr
       const list = (json as { articles?: unknown[] }).articles ?? [];
       return { articles: list.map((a) => ArticleSchema.safeParse(a)).flatMap((r) => (r.success ? [r.data] : [])) };
     } catch {
-      return { articles: [], note: 'GDELT injoignable' };
+      return { articles: [], note: L('GDELT injoignable', 'GDELT unreachable') };
     }
   };
   const p = chain.then(run, run);

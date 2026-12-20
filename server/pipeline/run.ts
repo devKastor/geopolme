@@ -1,3 +1,4 @@
+import { L, currentLang } from '../i18n';
 import crypto from 'node:crypto';
 import countries from 'i18n-iso-countries';
 import { RELATIONS, SENSITIVE_RELATIONS, type Category } from '../../shared/catalog';
@@ -98,7 +99,7 @@ export class RunJob {
     private team: ResolvedTeam,
   ) {
     const id = `${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(4).toString('hex')}`;
-    this.state = emptyRun({ id, question, categories, createdAt: new Date().toISOString(), status: 'en_cours', plan });
+    this.state = emptyRun({ id, question, categories, createdAt: new Date().toISOString(), status: 'en_cours', plan, lang: currentLang() });
     this.keywords = [...plan.keywords, ...(plan.focus ? [plan.focus.name] : [])];
     jobs.set(id, this);
   }
@@ -153,14 +154,14 @@ export class RunJob {
     record(label, u.input, u.output, cost);
     this.emit({ type: 'usage', usage: { ...this.usage, costUsd: this.cost === null ? null : Math.round(this.cost * 1000) / 1000, byModel: structuredClone(this.byModel) } });
     if (this.usage.input + this.usage.output > this.cfg.budgetTokens && !this.abort.signal.aborted) {
-      this.log(`Plafond de ${this.cfg.budgetTokens.toLocaleString('fr-CA')} jetons atteint : la recherche s’arrête.`, true);
+      this.log(L(`Plafond de ${this.cfg.budgetTokens} jetons atteint : la recherche s’arrête.`, `Token cap of ${this.cfg.budgetTokens} reached: the search stops.`), true);
       this.abort.abort();
     }
   }
 
   stop(): void {
     if (this.abort.signal.aborted) return;
-    this.log('Recherche arrêtée à votre demande.');
+    this.log(L('Recherche arrêtée à votre demande.', 'Search stopped at your request.'));
     this.abort.abort();
   }
 
@@ -190,14 +191,14 @@ export class RunJob {
     let status: RunStatus = 'fini';
     let message: string | undefined;
     try {
-      this.emit({ type: 'run', run: { id: this.id, question: this.state.question, categories: this.state.categories, createdAt: this.state.createdAt, status: 'en_cours', plan } });
+      this.emit({ type: 'run', run: { id: this.id, question: this.state.question, categories: this.state.categories, createdAt: this.state.createdAt, status: 'en_cours', plan, lang: this.state.lang } });
       const roster: AgentInfo[] = [
-        { id: 'chef', role: 'chef', title: 'Chef d’équipe', model: plan.model, state: 'fini', activity: `A préparé ${team.chercheurs.length} angle(s) de recherche`, docs: 0, proposed: 0, confirmed: 0, rejected: 0 },
-        ...team.chercheurs.map((ref, i): AgentInfo => ({ id: `c${i + 1}`, role: 'chercheur', title: plan.angles[i]?.title ?? `Chercheur ${i + 1}`, model: refLabel(ref), state: 'attente', activity: 'En attente', docs: 0, proposed: 0, confirmed: 0, rejected: 0 })),
-        { id: 'v', role: 'verificateur', title: 'Vérificateur', model: refLabel(team.verificateur), state: 'attente', activity: 'Attend les premiers liens', docs: 0, proposed: 0, confirmed: 0, rejected: 0 },
+        { id: 'chef', role: 'chef', title: L('Chef d’équipe', 'Lead'), model: plan.model, state: 'fini', activity: L(`A préparé ${team.chercheurs.length} angle(s)`, `Prepared ${team.chercheurs.length} angle(s)`), docs: 0, proposed: 0, confirmed: 0, rejected: 0 },
+        ...team.chercheurs.map((ref, i): AgentInfo => ({ id: `c${i + 1}`, role: 'chercheur', title: plan.angles[i]?.title ?? `${L('Chercheur', 'Researcher')} ${i + 1}`, model: refLabel(ref), state: 'attente', activity: 'En attente', docs: 0, proposed: 0, confirmed: 0, rejected: 0 })),
+        { id: 'v', role: 'verificateur', title: L('Vérificateur', 'Verifier'), model: refLabel(team.verificateur), state: 'attente', activity: L('Attend les premiers liens', 'Waiting for links'), docs: 0, proposed: 0, confirmed: 0, rejected: 0 },
       ];
       if (team.contradicteur) {
-        roster.push({ id: 'x', role: 'contradicteur', title: 'Contradicteur', model: refLabel(team.contradicteur), state: 'attente', activity: 'Attend la fin des recherches', docs: 0, proposed: 0, confirmed: 0, rejected: 0 });
+        roster.push({ id: 'x', role: 'contradicteur', title: L('Contradicteur', 'Contrarian'), model: refLabel(team.contradicteur), state: 'attente', activity: L('Attend la fin des recherches', 'Waiting for research to end'), docs: 0, proposed: 0, confirmed: 0, rejected: 0 });
       }
       for (const a of roster) {
         this.agents.set(a.id, a);
@@ -218,12 +219,12 @@ export class RunJob {
 
       await Promise.allSettled(team.chercheurs.map((ref, i) => this.research(`c${i + 1}`, ref, plan.angles[i] ?? plan.angles[0])));
       await this.drainVerify();
-      this.setAgent('v', { state: 'fini', activity: 'Vérification terminée' });
+      this.setAgent('v', { state: 'fini', activity: L('Vérification terminée', 'Verification done') });
       if (team.contradicteur && !this.abort.signal.aborted) await this.contradict(team.contradicteur);
       await markets;
       if (this.abort.signal.aborted) status = 'arrete';
       const confirmed = this.state.claims.filter((c) => c.status === 'confirmee').length;
-      message = `${confirmed} lien(s) confirmé(s) sur ${this.state.claims.length} proposé(s), ${this.state.sources.length} source(s) lue(s).`;
+      message = L(`${confirmed} lien(s) confirmé(s) sur ${this.state.claims.length} proposé(s), ${this.state.sources.length} source(s) lue(s).`, `${confirmed} link(s) confirmed of ${this.state.claims.length} proposed, ${this.state.sources.length} source(s) read.`);
     } catch (err) {
       status = 'erreur';
       message = scrub(err instanceof Error ? err.message : String(err));
@@ -243,7 +244,7 @@ export class RunJob {
 
   private async research(agentId: string, ref: ModelRef, angle: PlanAngle): Promise<void> {
     const agent = this.agents.get(agentId)!;
-    this.setAgent(agentId, { state: 'actif', activity: 'Cherche des sources…' });
+    this.setAgent(agentId, { state: 'actif', activity: L('Cherche des sources…', 'Looking for sources…') });
     let docs: Doc[] = [];
     try {
       docs = await this.gather(agentId, angle);
@@ -251,12 +252,12 @@ export class RunJob {
       this.log(`${agent.title} : ${err instanceof Error ? err.message : String(err)}`, true);
     }
     if (!docs.length) {
-      this.setAgent(agentId, { state: 'fini', activity: 'Aucune source lisible trouvée' });
+      this.setAgent(agentId, { state: 'fini', activity: L('Aucune source lisible trouvée', 'No readable source found') });
       return;
     }
     for (const [i, doc] of docs.entries()) {
       if (this.abort.signal.aborted) break;
-      this.setAgent(agentId, { activity: `Lit ${doc.source.domain} (${i + 1}/${docs.length})` });
+      this.setAgent(agentId, { activity: `${L('Lit', 'Reading')} ${doc.source.domain} (${i + 1}/${docs.length})` });
       const passages = selectPassages(doc.text, this.keywords, this.maxChars(ref));
       let data: unknown;
       try {
@@ -286,7 +287,7 @@ export class RunJob {
         if (link) await this.consider(agentId, ref, doc, link);
       }
     }
-    this.setAgent(agentId, { state: 'fini', activity: `Terminé : ${docs.length} source(s) lue(s)` });
+    this.setAgent(agentId, { state: 'fini', activity: L(`Terminé : ${docs.length} source(s) lue(s)`, `Done: ${docs.length} source(s) read`) });
   }
 
   private async gather(agentId: string, angle: PlanAngle): Promise<Doc[]> {
@@ -322,7 +323,7 @@ export class RunJob {
     }
     for (const q of angle.queries.slice(0, 2)) {
       if (this.abort.signal.aborted) break;
-      this.setAgent(agentId, { activity: `Cherche l’actualité : « ${q} »` });
+      this.setAgent(agentId, { activity: L(`Cherche l’actualité : « ${q} »`, `Searching news: “${q}”`) });
       const r = await gdeltArticles(q, 12, this.abort.signal);
       // Une même alerte (pause, refus) ne s'affiche qu'une fois par recherche.
       if (r.note && !this.notes.has(r.note)) {
@@ -341,7 +342,7 @@ export class RunJob {
         taken++;
       }
     }
-    if (pending.length) this.setAgent(agentId, { activity: `Ouvre ${pending.length} page(s)…` });
+    if (pending.length) this.setAgent(agentId, { activity: L(`Ouvre ${pending.length} page(s)…`, `Opening ${pending.length} page(s)…`) });
     const pages = await mapLimit(pending, 3, (p) => this.fetchPage(p));
     docs.push(...pages.filter((d): d is Doc => !!d));
     const rank = { officiel: 0, reference: 1, presse: 2 } as const;
@@ -401,7 +402,7 @@ export class RunJob {
     try {
       info = await lookupActor(raw, this.keywords, this.abort.signal);
     } catch (err) {
-      const note = `Fiches Wikidata indisponibles : ${err instanceof Error ? err.message : String(err)}`;
+      const note = `${L('Fiches Wikidata indisponibles', 'Wikidata unavailable')} : ${err instanceof Error ? err.message : String(err)}`;
       if (!this.notes.has('wikidata')) {
         this.notes.add('wikidata');
         this.log(note, true);
@@ -426,9 +427,9 @@ export class RunJob {
     this.claimKeys.add(key);
 
     let rejectReason: string | undefined;
-    if (!findQuote(doc.alnum, link.quote)) rejectReason = 'Extrait introuvable mot pour mot dans la source';
+    if (!findQuote(doc.alnum, link.quote)) rejectReason = L('Extrait introuvable mot pour mot dans la source', 'Quote not found word for word in the source');
     else if (!mentions(doc.norm, [link.a.mention, link.a.name, ...this.names(A.id)]) || !mentions(doc.norm, [link.b.mention, link.b.name, ...this.names(B.id)])) {
-      rejectReason = 'Un des acteurs n’est pas nommé dans la source';
+      rejectReason = L('Un des acteurs n’est pas nommé dans la source', 'One actor is not named in the source');
     }
     if (ra.changed) this.emitActor(A);
     if (rb.changed) this.emitActor(B);
@@ -439,6 +440,7 @@ export class RunJob {
       relation: link.relation,
       label: link.label || RELATIONS[link.relation].label,
       quote: link.quote,
+      ...(link.quoteTr ? { quoteTr: link.quoteTr } : {}),
       summary: link.summary,
       eventDate: normalizeDate(link.date),
       sourceId: doc.source.id,
@@ -481,7 +483,7 @@ export class RunJob {
     const ref = this.team.verificateur;
     const label = refLabel(ref);
     const v = this.agents.get('v')!;
-    this.setAgent('v', { state: 'actif', activity: `Vérifie ${batch.length} lien(s)` });
+    this.setAgent('v', { state: 'actif', activity: L(`Vérifie ${batch.length} lien(s)`, `Checking ${batch.length} link(s)`) });
     const items = batch.map((c, i) => ({
       id: String(i + 1),
       a: this.nameOf(c.a),
@@ -502,7 +504,7 @@ export class RunJob {
       );
     } catch (err) {
       if (err instanceof LlmError) this.spend(err.usage, ref);
-      this.log(`Vérificateur : ${err instanceof Error ? err.message : String(err)}`, true);
+      this.log(`${L('Vérificateur', 'Verifier')} : ${err instanceof Error ? err.message : String(err)}`, true);
       return;
     }
     let confirmed = 0;
@@ -515,7 +517,7 @@ export class RunJob {
       const researcher = this.agents.get(c.agentId);
       if (verdict === 'non') {
         c.status = 'rejetee';
-        c.rejectReason = `Vérificateur : ${got.reason || 'le texte ne soutient pas ce lien'}`;
+        c.rejectReason = `${L('Vérificateur', 'Verifier')} : ${got.reason || L('le texte ne soutient pas ce lien', 'the text does not support this link')}`;
         rejected++;
         if (researcher) this.setAgent(researcher.id, { rejected: researcher.rejected + 1 });
       } else if (verdict === 'mention') {
@@ -539,11 +541,11 @@ export class RunJob {
       const sensitive = SENSITIVE_RELATIONS.includes(c.relation) || this.state.categories.includes('justice');
       if (person && sensitive && c.status !== 'rejetee' && c.level !== 'officiel') {
         c.status = 'rejetee';
-        c.rejectReason = 'Règle de prudence : un lien entre une personne et une affaire demande une source officielle';
+        c.rejectReason = L('Règle de prudence : un lien entre une personne et une affaire demande une source officielle', 'Caution rule: linking a person to a case needs an official source');
       }
       this.emitClaim(c);
     });
-    this.setAgent('v', { confirmed: v.confirmed + confirmed, rejected: v.rejected + rejected, activity: 'Attend d’autres liens' });
+    this.setAgent('v', { confirmed: v.confirmed + confirmed, rejected: v.rejected + rejected, activity: L('Attend d’autres liens', 'Waiting for more links') });
   }
 
   // ---------- Contradicteur ----------
@@ -551,10 +553,10 @@ export class RunJob {
   private async contradict(ref: ModelRef): Promise<void> {
     const confirmed = [...this.claims.values()].filter((c) => c.status === 'confirmee');
     if (!confirmed.length) {
-      this.setAgent('x', { state: 'fini', activity: 'Aucun lien confirmé à mettre à l’épreuve' });
+      this.setAgent('x', { state: 'fini', activity: L('Aucun lien confirmé à mettre à l’épreuve', 'No confirmed link to test') });
       return;
     }
-    this.setAgent('x', { state: 'actif', activity: 'Cherche ce qui contredit les liens' });
+    this.setAgent('x', { state: 'actif', activity: L('Cherche ce qui contredit les liens', 'Looking for contradictions') });
     const work: { doc: Doc; related: Claim[] }[] = [];
     for (const doc of this.docs.values()) {
       const related = confirmed.filter((c) => c.sourceId !== doc.source.id && mentions(doc.norm, this.names(c.a)) && mentions(doc.norm, this.names(c.b)));
@@ -564,7 +566,7 @@ export class RunJob {
     let found = 0;
     for (const w of work.slice(0, 5)) {
       if (this.abort.signal.aborted) break;
-      this.setAgent('x', { activity: `Relit ${w.doc.source.domain}` });
+      this.setAgent('x', { activity: `${L('Relit', 'Rereading')} ${w.doc.source.domain}` });
       const kws = [...new Set(w.related.flatMap((c) => [...this.names(c.a), ...this.names(c.b)])), ...NEGATIONS];
       const passages = selectPassages(w.doc.text, kws, this.maxChars(ref));
       const links = w.related.map((c, i) => ({ id: String(i + 1), text: `${this.nameOf(c.a)} ${RELATIONS[c.relation].label} ${this.nameOf(c.b)} — « ${c.quote.slice(0, 220)} »` }));
@@ -584,9 +586,9 @@ export class RunJob {
         }
       } catch (err) {
         if (err instanceof LlmError) this.spend(err.usage, ref);
-        this.log(`Contradicteur : ${err instanceof Error ? err.message : String(err)}`, true);
+        this.log(`${L('Contradicteur', 'Contrarian')} : ${err instanceof Error ? err.message : String(err)}`, true);
       }
     }
-    this.setAgent('x', { state: 'fini', activity: found ? `${found} nuance(s) trouvée(s)` : 'Rien trouvé qui contredise les liens', confirmed: found });
+    this.setAgent('x', { state: 'fini', activity: found ? L(`${found} nuance(s) trouvée(s)`, `${found} caveat(s) found`) : L('Rien trouvé qui contredise les liens', 'Nothing contradicts the links'), confirmed: found });
   }
 }

@@ -14,10 +14,11 @@ const LinkOut = z.object({
   a: ActorOut,
   b: ActorOut,
   relation: z.enum(RELATION_IDS),
-  label: z.string().describe('courte expression en français, ex. « fournit des machines EUV à »'),
+  label: z.string().describe('courte expression dans la langue demandée, ex. « fournit des machines EUV à »'),
   quote: z.string().describe('une ou deux phrases copiées mot pour mot du document, dans sa langue'),
   date: z.string().nullable().describe('année ou date du fait, ex. « 2023 », sinon null'),
-  summary: z.string().describe('une phrase en français qui résume le lien'),
+  summary: z.string().describe('une phrase dans la langue demandée qui résume le lien'),
+  quoteTr: z.string().nullable().describe('traduction de l’extrait dans la langue demandée s’il est dans une autre langue, sinon null'),
 });
 
 export const ExtractionOut = z.object({ links: z.array(LinkOut) });
@@ -112,6 +113,7 @@ export interface RawLink {
   quote: string;
   date: string | null;
   summary: string;
+  quoteTr: string | null;
 }
 
 function str(v: unknown, max = 600): string {
@@ -143,6 +145,7 @@ export function coerceLink(raw: unknown): RawLink | null {
     quote,
     date: date && date.toLowerCase() !== 'null' ? date : null,
     summary: str(o.summary ?? o.resume, 400),
+    quoteTr: str(o.quoteTr, 900) || null,
   };
 }
 

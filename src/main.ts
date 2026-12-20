@@ -1,9 +1,9 @@
 import './styles.css';
-import { ACTOR_TYPES, LEVELS, RELATIONS } from '../shared/catalog';
 import { api, STATIC } from './api';
 import { actorName, app, invalidate, onRender, openPanel, select, type Panel } from './app';
 import { byId, clear, h, toast } from './dom';
-import { countryName, plural } from './format';
+import { countryName } from './format';
+import { lang, lvlName, relName, setLang, t, translateDom, typeName } from './i18n';
 import { WorldMap, type Target } from './map/map';
 import { loadCountries } from './map/world';
 import { openRecorded, startLive } from './runs';
@@ -15,6 +15,12 @@ import { initLegend } from './ui/legend';
 import { initSearch } from './ui/search';
 import { openSettings } from './ui/settings';
 
+translateDom();
+
+// Choix de la langue : FR / EN dans la barre d'outils.
+const langBtn = h('button', { type: 'button', class: 'lang', 'aria-label': t('lang.switch'), text: lang === 'fr' ? 'EN' : 'FR', onclick: () => setLang(lang === 'fr' ? 'en' : 'fr') });
+byId('toolbar').append(langBtn);
+
 const tooltip = byId('tooltip');
 
 const map = new WorldMap(byId('map') as unknown as SVGSVGElement, loadCountries(), {
@@ -23,26 +29,26 @@ const map = new WorldMap(byId('map') as unknown as SVGSVGElement, loadCountries(
 });
 map.fitWorld();
 
-function showTooltip(t: Target | null, ev: MouseEvent | null): void {
-  if (!t || !ev || !app.run) {
+function showTooltip(tg: Target | null, ev: MouseEvent | null): void {
+  if (!tg || !ev || !app.run) {
     tooltip.hidden = true;
     return;
   }
   clear(tooltip);
-  if (t.kind === 'actor') {
-    const a = app.run.actors.find((x) => x.id === t.id);
+  if (tg.kind === 'actor') {
+    const a = app.run.actors.find((x) => x.id === tg.id);
     if (!a) return;
     const n = [...app.edges.values()].filter((e) => e.a === a.id || e.b === a.id).length;
-    tooltip.append(h('div', { class: 't' }, a.name), h('div', { class: 's' }, `${ACTOR_TYPES[a.type]} · ${countryName(a.country)} · ${plural(n, 'lien', 'liens')}`));
+    tooltip.append(h('div', { class: 't' }, a.name), h('div', { class: 's' }, `${typeName(a.type)} · ${countryName(a.country)} · ${t('n.link', { n })}`));
     if (a.info?.description) tooltip.append(h('div', { class: 's' }, a.info.description));
-  } else if (t.kind === 'edge') {
-    const e = app.edges.get(t.id);
+  } else if (tg.kind === 'edge') {
+    const e = app.edges.get(tg.id);
     if (!e) return;
-    const rels = [...new Set(e.claims.map((c) => RELATIONS[c.relation].label))].slice(0, 3).join(', ');
+    const rels = [...new Set(e.claims.map((c) => relName(c.relation)))].slice(0, 3).join(', ');
     tooltip.append(
       h('div', { class: 't' }, `${actorName(e.a)} ↔ ${actorName(e.b)}`),
       h('div', { class: 's' }, rels),
-      h('div', { class: 's' }, e.level === 'pending' ? 'En vérification' : LEVELS[e.level].label, ' · ', plural(e.claims.length, 'affirmation', 'affirmations'), e.contested ? ' · contesté' : ''),
+      h('div', { class: 's' }, lvlName(e.level), ' · ', t('n.claim', { n: e.claims.length }), e.contested ? ` · ${t('contested')}` : ''),
     );
   }
   tooltip.hidden = false;
@@ -152,15 +158,14 @@ function renderWelcome(): void {
     w.hidden = true;
   };
   w.append(
-    h('h2', {}, 'Les liens du monde, sourcés.'),
-    h('p', {}, 'Posez une question. Une équipe d’IA lit Wikipédia, les pages officielles qu’elle cite et l’actualité, puis trace les liens sur la carte.'),
-    h('p', {}, 'Chaque trait mène à une citation exacte et à sa source. La couleur dit d’où vient la preuve : officielle, presse ou encyclopédie. Ce que l’IA ne peut pas prouver ne s’affiche pas.'),
+    h('h2', {}, t('tagline')),
+    h('p', {}, t('welcome')),
     h(
       'div',
       { class: 'row' },
-      app.server?.hasDemo ? h('button', { type: 'button', class: 'btn primary', text: 'Voir la démo', onclick: () => (close(), void playDemo()) }) : null,
-      h('button', { type: 'button', class: 'btn', text: 'Brancher mes IA', onclick: () => (close(), openSettings()) }),
-      h('button', { type: 'button', class: 'btn', text: 'Fermer', onclick: close }),
+      app.server?.hasDemo ? h('button', { type: 'button', class: 'btn primary', text: t('demo'), onclick: () => (close(), void playDemo()) }) : null,
+      h('button', { type: 'button', class: 'btn', text: t('settings'), onclick: () => (close(), openSettings()) }),
+      h('button', { type: 'button', class: 'btn', text: t('close'), onclick: close }),
     ),
   );
 }
@@ -172,7 +177,7 @@ async function refreshServer(): Promise<void> {
     app.server = await api.state();
     invalidate('server');
   } catch (err) {
-    toast(`Serveur local injoignable : ${(err as Error).message}`, true);
+    toast(`${t('offline')} ${(err as Error).message}`, true);
   }
 }
 
@@ -195,7 +200,7 @@ async function followActive(): Promise<void> {
     const file = await api.run(active);
     if (app.server?.activeRunId !== active) return;
     startLive(active, file.state);
-    toast(`Recherche en cours affichée : ${file.state.question}`);
+    toast(`${t('run.live')} : ${file.state.question}`);
   } catch {
     /* elle vient de finir */
   }
@@ -208,11 +213,11 @@ async function watchServer(): Promise<void> {
   try {
     s = await api.state();
   } catch {
-    if (!offline) toast('Serveur local injoignable. Nouvelle tentative toutes les 4 secondes…', true);
+    if (!offline) toast(t('offline'), true);
     offline = true;
     return;
   }
-  if (offline) toast('Serveur local de retour.');
+  if (offline) toast(t('online'));
   offline = false;
   const before = app.server;
   app.server = s;

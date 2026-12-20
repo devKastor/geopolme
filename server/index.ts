@@ -10,6 +10,7 @@ import { loadConfig, refLabel, scrub, TeamSchema, updateConfig } from './config'
 import { rangeOf, series, tickersOf } from './addons/bourse';
 import { savedStory, storyHash, writeStory } from './addons/recit';
 import { readLedger, record } from './ledger';
+import { L, currentLang, langCtx, langOf } from './i18n';
 import { HttpError, hostAllowed, originAllowed, readJson, send } from './http';
 import { listModels, LlmError, providerReady } from './llm';
 import { KNOWN_PRICES, PROVIDERS } from './llm/providers';
@@ -73,7 +74,7 @@ function publicState() {
 
 // ---------- Validation des entrées ----------
 
-const urlString = z.string().max(300).refine((u) => /^https?:\/\/[^\s]+$/.test(u), 'adresse http(s) attendue');
+const urlString = z.string().max(300).refine((u) => /^https?:\/\/[^\s]+$/.test(u), 'http(s) URL expected');
 const ProviderBody = z.object({ key: z.string().max(500).optional(), baseUrl: urlString.optional(), localAuth: z.boolean().optional() });
 const Price = z.object({ in: z.number().min(0).max(1000), out: z.number().min(0).max(1000) });
 const SettingsBody = z.object({ team: TeamSchema, prices: z.record(z.string().max(260), Price), budgetTokens: z.number().int().min(10_000).max(20_000_000) });
@@ -104,12 +105,12 @@ const DomainBody = z.object({ domain: z.string().min(3).max(253) });
 
 function parse<T>(schema: z.ZodType<T>, data: unknown): T {
   const r = schema.safeParse(data);
-  if (!r.success) throw new HttpError(400, `Entrée invalide : ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(' ; ')}`);
+  if (!r.success) throw new HttpError(400, `${L('Entrée invalide', 'Invalid input')} : ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join(' ; ')}`);
   return r.data;
 }
 
 function providerId(raw: string): ProviderId {
-  if (!(PROVIDER_IDS as readonly string[]).includes(raw)) throw new HttpError(404, 'Fournisseur inconnu');
+  if (!(PROVIDER_IDS as readonly string[]).includes(raw)) throw new HttpError(404, L('Fournisseur inconnu', 'Unknown provider'));
   return raw as ProviderId;
 }
 
@@ -186,7 +187,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   if (p === '/api/plan' && m === 'POST') {
     const body = parse(PlanBody, await readJson(req));
     const cfg = loadConfig();
-    if (!cfg.team.chef) throw new HttpError(409, 'Choisissez d’abord un modèle pour le chef dans les réglages.');
+    if (!cfg.team.chef) throw new HttpError(409, L('Choisissez d’abord le modèle du chef dans les réglages.', 'Pick the lead’s model in Settings first.'));
     const { plan, usage } = await makePlan(body.question, body.categories, cfg.team.chef);
     const price = priceOf(cfg, cfg.team.chef);
     record(refLabel(cfg.team.chef), usage.input, usage.output, price ? (usage.input * price.in + usage.output * price.out) / 1e6 : null);
@@ -195,8 +196,8 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 
   if (p === '/api/runs' && m === 'POST') {
     const body = parse(RunBody, await readJson(req));
-    if (body.plan.privatePerson) throw new HttpError(422, 'GeopolMe ne trace pas les liens des personnes privées.');
-    if (activeJob()) throw new HttpError(409, 'Une recherche est déjà en cours.');
+    if (body.plan.privatePerson) throw new HttpError(422, L('GeopolMe ne trace pas les liens des personnes privées.', 'GeopolMe does not map private persons.'));
+    if (activeJob()) throw new HttpError(409, L('Une recherche est déjà en cours.', 'A search is already running.'));
     const job = new RunJob(body.question, body.categories, body.plan, resolveTeam(loadConfig(), body.agentCount));
     void job.start();
     return send(res, 200, { id: job.id });
@@ -214,14 +215,14 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   if ((r = p.match(/^\/api\/modules\/recit\/([a-z0-9-]+)$/))) {
     const demo = demoRun();
     const file = loadRun(r[1]) ?? (demo?.state.id === r[1] ? demo : null);
-    if (!file) throw new HttpError(404, 'Recherche introuvable');
+    if (!file) throw new HttpError(404, L('Recherche introuvable', 'Search not found'));
     if (m === 'GET') {
       const story = savedStory(file.state.id);
       return send(res, 200, { story, stale: !!story && story.hash !== storyHash(file.state) });
     }
     if (m === 'POST') {
       const cfg = loadConfig();
-      if (!cfg.team.chef) throw new HttpError(409, 'Choisissez d’abord un modèle pour le chef dans les réglages.');
+      if (!cfg.team.chef) throw new HttpError(409, L('Choisissez d’abord le modèle du chef dans les réglages.', 'Pick the lead’s model in Settings first.'));
       const label = refLabel(cfg.team.chef);
       const { story, usage } = await writeStory(file.state, cfg.team.chef, label);
       const price = priceOf(cfg, cfg.team.chef);
@@ -232,7 +233,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 
   if ((r = p.match(/^\/api\/runs\/([a-z0-9-]+)\/events$/)) && m === 'GET') {
     const job = getJob(r[1]);
-    if (!job) throw new HttpError(404, 'Recherche introuvable');
+    if (!job) throw new HttpError(404, L('Recherche introuvable', 'Search not found'));
     return streamEvents(req, res, job);
   }
 
@@ -245,15 +246,15 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     if (m === 'GET') {
       const job = getJob(r[1]);
       const file = job ? { state: job.state, events: job.events } : loadRun(r[1]);
-      if (!file) throw new HttpError(404, 'Recherche introuvable');
+      if (!file) throw new HttpError(404, L('Recherche introuvable', 'Search not found'));
       return send(res, 200, file);
     }
     if (m === 'DELETE') return send(res, 200, { ok: deleteRun(r[1]) });
   }
 
   if (p === '/api/demo' && m === 'GET') {
-    const demo = demoRun();
-    if (!demo) throw new HttpError(404, 'Pas de démonstration');
+    const demo = demoRun(currentLang());
+    if (!demo) throw new HttpError(404, L('Pas de démonstration', 'No demo'));
     return send(res, 200, demo);
   }
 
@@ -264,7 +265,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 
   if (p === '/api/blocklist' && (m === 'POST' || m === 'DELETE')) {
     const host = hostOf(`https://${parse(DomainBody, await readJson(req)).domain.replace(/^https?:\/\//, '')}`);
-    if (!host) throw new HttpError(400, 'Site invalide');
+    if (!host) throw new HttpError(400, L('Site invalide', 'Invalid site'));
     updateConfig((c) => {
       c.blockedDomains = c.blockedDomains.filter((d) => d !== host);
       if (m === 'POST') c.blockedDomains.push(host);
@@ -272,7 +273,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     return send(res, 200, publicState());
   }
 
-  throw new HttpError(404, 'Route inconnue');
+  throw new HttpError(404, L('Route inconnue', 'Unknown route'));
 }
 
 // ---------- Fichiers de l'interface ----------
@@ -302,16 +303,17 @@ let vite: ViteDevServer | null = null;
 
 const server = http.createServer((req, res) => {
   if (!hostAllowed(req.headers.host, PORT)) {
-    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Hôte refusé');
+    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Host refused');
     return;
   }
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
   if (url.pathname.startsWith('/api/')) {
     if (!originAllowed(req, PORT)) {
-      send(res, 403, { error: 'Origine refusée' });
+      send(res, 403, { error: 'Origin refused' });
       return;
     }
-    api(req, res, url).catch((err: unknown) => {
+    const lang = langOf(req.headers['x-geopolme-lang'] ?? url.searchParams.get('lang') ?? undefined);
+    langCtx.run(lang, () => api(req, res, url)).catch((err: unknown) => {
       const status = err instanceof HttpError ? err.status : err instanceof LlmError ? 502 : 500;
       const message = scrub(err instanceof Error ? err.message : String(err));
       if (status === 500) console.error(err);
@@ -322,7 +324,7 @@ const server = http.createServer((req, res) => {
   }
   if (PROD) return serveStatic(url, res);
   if (!vite) {
-    res.writeHead(503).end('Démarrage…');
+    res.writeHead(503).end('…');
     return;
   }
   vite.middlewares(req, res);

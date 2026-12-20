@@ -1,4 +1,6 @@
-const regions = new Intl.DisplayNames(['fr'], { type: 'region' });
+import { lang, locale } from './i18n';
+
+const regions = new Intl.DisplayNames([lang], { type: 'region' });
 
 export function countryName(code: string): string {
   try {
@@ -9,13 +11,14 @@ export function countryName(code: string): string {
 }
 
 export function tokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString('fr-CA', { maximumFractionDigits: 1 })} M`;
-  if (n >= 1000) return `${Math.round(n / 1000).toLocaleString('fr-CA')} k`;
-  return n.toLocaleString('fr-CA');
+  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1 })} M`;
+  if (n >= 1000) return `${Math.round(n / 1000).toLocaleString(locale)} k`;
+  return n.toLocaleString(locale);
 }
 
 export function usd(n: number): string {
-  return `${n.toLocaleString('fr-CA', { minimumFractionDigits: n < 1 ? 2 : 0, maximumFractionDigits: 2 })} $ US`;
+  const v = n.toLocaleString(locale, { minimumFractionDigits: n < 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return lang === 'fr' ? `${v} $ US` : `US$${v}`;
 }
 
 export function day(iso: string | null | undefined): string {
@@ -23,15 +26,11 @@ export function day(iso: string | null | undefined): string {
   const d = new Date(iso.length === 4 ? `${iso}-01-01` : iso.length === 7 ? `${iso}-01` : iso);
   if (Number.isNaN(d.getTime())) return iso;
   if (iso.length === 4) return iso;
-  return d.toLocaleDateString('fr-CA', { year: 'numeric', month: 'long', ...(iso.length > 7 ? { day: 'numeric' } : {}) });
+  return d.toLocaleDateString(locale, { year: 'numeric', month: 'long', ...(iso.length > 7 ? { day: 'numeric' } : {}) });
 }
 
 export function shortModel(label: string): string {
   const [provider, ...rest] = label.split(':');
   const model = rest.join(':');
   return `${model.replace(/-instruct.*$/, '').replace(/^models\//, '')} · ${provider}`;
-}
-
-export function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('fr-CA')} ${n > 1 ? many : one}`;
 }

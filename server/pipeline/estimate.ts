@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import type { Estimate, ModelRef } from '../../shared/types';
 import { refLabel, type Config } from '../config';
 import { isLocal, KNOWN_PRICES } from '../llm/providers';
@@ -11,7 +12,7 @@ export interface ResolvedTeam {
 
 export function resolveTeam(cfg: Config, agentCount: number): ResolvedTeam {
   const t = cfg.team;
-  if (!t.chef) throw new Error('Choisissez d’abord un modèle pour le chef (Réglages).');
+  if (!t.chef) throw new Error(L('Choisissez d’abord le modèle du chef dans les réglages.', 'Pick the lead’s model in Settings first.'));
   const chef = t.chef;
   const n = Math.min(Math.max(Math.round(agentCount), 1), 5);
   const chercheurs = Array.from({ length: n }, (_, i) => t.chercheurs[i] ?? t.chercheurs[0] ?? chef);

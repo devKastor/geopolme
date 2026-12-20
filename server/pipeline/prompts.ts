@@ -37,7 +37,7 @@ Règles absolues :
 Relations permises :
 ${relationList}
 
-label et summary sont en français. Réponds uniquement en JSON : {"links": [...]}. S'il n'y a aucun lien utile, réponds {"links": []}.`;
+label et summary sont en français. Si l'extrait n'est pas en français, quoteTr donne sa traduction en français ; sinon quoteTr vaut null. Réponds uniquement en JSON : {"links": [...]}. S'il n'y a aucun lien utile, réponds {"links": []}.`;
 
 export function extractUser(question: string, angle: string, source: { domain: string; title: string }, passages: string): string {
   return `Question : ${question}

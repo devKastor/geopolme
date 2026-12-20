@@ -1,5 +1,6 @@
 import { isEnabled } from '../addons/host';
-import { ACTOR_TYPE_IDS, ACTOR_TYPES, LEVEL_IDS, LEVELS } from '../../shared/catalog';
+import { ACTOR_TYPE_IDS, LEVEL_IDS, LEVELS } from '../../shared/catalog';
+import { lvlName, t, typeName } from '../i18n';
 import { app, invalidate, onRender } from '../app';
 import { byId, clear, h, s } from '../dom';
 import { shapeFor } from '../map/map';
@@ -36,31 +37,31 @@ function renderLegend(): void {
     if (e.level === 'pending') pending++;
     else counts[e.level] = (counts[e.level] ?? 0) + 1;
   }
-  const levels = h('div', { class: 'legend-row', role: 'group', 'aria-label': 'Niveaux de source' });
+  const levels = h('div', { class: 'legend-row', role: 'group', 'aria-label': t('level') });
   for (const id of LEVEL_IDS) {
     const L = LEVELS[id];
     levels.append(
-      toggle(L.label, app.filters.levels.has(id), lineSwatch(L.color, L.dash), app.run ? counts[id] ?? 0 : null, () => {
+      toggle(lvlName(id), app.filters.levels.has(id), lineSwatch(L.color, L.dash), app.run ? counts[id] ?? 0 : null, () => {
         if (app.filters.levels.has(id)) app.filters.levels.delete(id);
         else app.filters.levels.add(id);
         invalidate('filters');
-      }, L.help),
+      }),
     );
   }
   levels.append(h('span', { class: 'legend-sep', 'aria-hidden': 'true' }));
   levels.append(
-    toggle('En vérification', app.showPending, lineSwatch('#8391a7', '2 4'), app.run ? pending : null, () => {
+    toggle(lvlName('pending'), app.showPending, lineSwatch('#8391a7', '2 4'), app.run ? pending : null, () => {
       app.showPending = !app.showPending;
       invalidate('filters');
-    }, 'Liens proposés par un chercheur, pas encore relus'),
+    }),
   );
 
-  const types = h('div', { class: 'legend-row', role: 'group', 'aria-label': 'Types d’acteurs' });
+  const types = h('div', { class: 'legend-row', role: 'group', 'aria-label': t('types') });
   for (const id of ACTOR_TYPE_IDS) {
     const icon = s('svg', { viewBox: '-7 -7 14 14', width: 12, height: 12, class: 'shape-icon', 'aria-hidden': 'true' });
     icon.append(shapeFor(id, 4));
     types.append(
-      toggle(ACTOR_TYPES[id], app.filters.types.has(id), icon, null, () => {
+      toggle(typeName(id), app.filters.types.has(id), icon, null, () => {
         if (app.filters.types.has(id)) app.filters.types.delete(id);
         else app.filters.types.add(id);
         invalidate('filters');
@@ -108,8 +109,8 @@ function renderTimeline(): void {
     const n = bins.get(y) ?? 0;
     hist.append(h('span', { class: y < lo || y > hi ? 'out' : '', style: { height: `${Math.max(6, (n / peak) * 100)}%` }, title: `${y} : ${n}` }));
   }
-  const a = h('input', { type: 'range', min, max, value: lo, 'aria-label': 'Année de début' });
-  const b = h('input', { type: 'range', min, max, value: hi, 'aria-label': 'Année de fin' });
+  const a = h('input', { type: 'range', min, max, value: lo, 'aria-label': t('period.from') });
+  const b = h('input', { type: 'range', min, max, value: hi, 'aria-label': t('period.to') });
   const label = h('span', { class: 'small' }, `${lo} – ${hi}`);
   const update = () => {
     let x = Number(a.value);
@@ -122,9 +123,8 @@ function renderTimeline(): void {
   a.addEventListener('input', update);
   b.addEventListener('input', update);
   root.append(
-    h('div', { class: 'row' }, h('b', { class: 'small' }, 'Période'), h('span', { class: 'spacer' }), label, app.filters.years ? h('button', { type: 'button', class: 'linklike small', text: 'Tout', onclick: () => ((app.filters.years = null), invalidate('filters')) }) : null),
+    h('div', { class: 'row' }, h('b', { class: 'small' }, t('period')), h('span', { class: 'spacer' }), label, app.filters.years ? h('button', { type: 'button', class: 'linklike small', text: t('all'), onclick: () => ((app.filters.years = null), invalidate('filters')) }) : null),
     hist,
     h('div', { class: 'range' }, a, b),
-    h('div', { class: 'tiny' }, 'Liens sans date toujours affichés.'),
   );
 }

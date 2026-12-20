@@ -5,6 +5,7 @@ import { normName, toCountryCode } from '../pipeline/entities';
 import type { ActorInfo, ActorType } from '../../shared/types';
 import { validLang } from './wikipedia';
 import { wmJson } from './wikimedia';
+import { currentLang } from '../i18n';
 
 // Fiche d'un acteur : Wikidata dit qui il est et où est son siège, Wikipédia le résume.
 // Wikipédia n'est pas une source officielle : la fiche décrit l'acteur, elle ne prouve aucun lien.
@@ -105,7 +106,7 @@ function wdUrl(params: Record<string, string>): URL {
 }
 
 async function search(q: string, signal?: AbortSignal): Promise<Candidate[]> {
-  const j = (await wmJson(wdUrl({ action: 'wbsearchentities', search: q.slice(0, 120), language: 'en', uselang: 'fr', type: 'item', limit: '7' }), signal)) as {
+  const j = (await wmJson(wdUrl({ action: 'wbsearchentities', search: q.slice(0, 120), language: 'en', uselang: currentLang(), type: 'item', limit: '7' }), signal)) as {
     search?: { id: string; label?: string; description?: string; match?: { text?: string } }[];
   };
   return (j.search ?? []).map((x) => ({ id: x.id, label: x.label ?? '', description: x.description ?? '', matchText: x.match?.text ?? x.label ?? '' }));
@@ -157,34 +158,43 @@ function coords(v: unknown): { lat: number; lon: number } | null {
 }
 
 // Lieu du siège : la ville de P159 et ses coordonnées, sinon les coordonnées de l'acteur lui-même.
+// Libellé dans la langue de l'interface, sinon dans l'autre.
+function pick(m: Record<string, { value: string }> | undefined): string | null {
+  const [a, b] = currentLang() === 'en' ? ['en', 'fr'] : ['fr', 'en'];
+  return m?.[a]?.value ?? m?.[b]?.value ?? null;
+}
+
 const placeOfQid = new Map<string, ActorInfo['place']>();
 async function placeOf(e: Entity, signal?: AbortSignal): Promise<ActorInfo['place']> {
   const hq = firstValue(e.claims, 'P159') as { id?: string } | undefined;
   if (hq?.id && /^Q\d+$/.test(hq.id)) {
-    if (!placeOfQid.has(hq.id)) {
+    const pk = `${currentLang()}:${hq.id}`;
+    if (!placeOfQid.has(pk)) {
       const city = await entity(hq.id, 'labels|claims', signal);
       const c = coords(firstValue(city?.claims, 'P625'));
-      placeOfQid.set(hq.id, c ? { name: city?.labels?.fr?.value ?? city?.labels?.en?.value ?? '', ...c } : null);
+      placeOfQid.set(pk, c ? { name: pick(city?.labels) ?? '', ...c } : null);
     }
-    const p = placeOfQid.get(hq.id);
+    const p = placeOfQid.get(pk);
     if (p) return p;
   }
   const own = coords(firstValue(e.claims, 'P625'));
   return own ? { name: '', ...own } : null;
 }
 
-async function build(id: string, kind: ActorType, signal?: AbortSignal): Promise<ActorInfo | null> {
+export async function build(id: string, kind: ActorType, signal?: AbortSignal): Promise<ActorInfo | null> {
   const e = await entity(id, 'labels|descriptions|claims|sitelinks', signal);
   if (!e) return null;
   const country = firstValue(e.claims, 'P17') as { id?: string } | undefined;
   const inception = firstValue(e.claims, 'P571') as { time?: string } | undefined;
   const site = firstValue(e.claims, 'P856');
-  const link = e.sitelinks?.frwiki ? { lang: 'fr', title: e.sitelinks.frwiki.title } : e.sitelinks?.enwiki ? { lang: 'en', title: e.sitelinks.enwiki.title } : null;
+  const order = currentLang() === 'en' ? ['en', 'fr'] : ['fr', 'en'];
+  const wl = order.find((l) => e.sitelinks?.[`${l}wiki`]);
+  const link = wl ? { lang: wl, title: e.sitelinks![`${wl}wiki`].title } : null;
   return {
     qid: id,
     kind,
-    label: e.labels?.fr?.value ?? e.labels?.en?.value ?? id,
-    description: e.descriptions?.fr?.value ?? e.descriptions?.en?.value ?? null,
+    label: pick(e.labels) ?? id,
+    description: pick(e.descriptions),
     extract: link ? await extract(link.lang, link.title, signal).catch(() => null) : null,
     url: link ? `https://${link.lang}.wikipedia.org/wiki/${encodeURIComponent(link.title.replace(/ /g, '_'))}` : null,
     lang: link?.lang ?? null,
@@ -199,7 +209,8 @@ const inflight = new Map<string, Promise<ActorInfo | null>>();
 
 // Cherche la fiche d'un acteur par son nom puis par la forme lue dans la source.
 export function lookupActor(raw: { name: string; mention: string; type: ActorType; country: string }, context: string[], signal?: AbortSignal): Promise<ActorInfo | null> {
-  const key = `${ORG.includes(raw.type) ? 'org' : raw.type}:${normName(raw.name)}`;
+  // Une fiche par langue : l'ancienne clé reste celle du français.
+  const key = `${currentLang() === 'en' ? 'en:' : ''}${ORG.includes(raw.type) ? 'org' : raw.type}:${normName(raw.name)}`;
   const hit = load()[key];
   if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.info);
   const running = inflight.get(key);

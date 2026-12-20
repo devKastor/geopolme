@@ -63,12 +63,16 @@ export function deleteRun(id: string): boolean {
   }
 }
 
-export function demoRun(): RunFile | null {
-  try {
-    return JSON.parse(fs.readFileSync(DEMO, 'utf8')) as RunFile;
-  } catch {
-    return null;
+// La démo existe en français (demo.json) et en anglais (demo.en.json).
+export function demoRun(lang: 'fr' | 'en' = 'fr'): RunFile | null {
+  for (const f of lang === 'en' ? [DEMO.replace(/\.json$/, '.en.json'), DEMO] : [DEMO]) {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8')) as RunFile;
+    } catch {
+      /* fichier suivant */
+    }
   }
+  return null;
 }
 
 export function addReport(report: { runId: string; claimId: string; reason: string }): void {

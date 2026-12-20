@@ -1,19 +1,17 @@
-import { ACTOR_TYPES, CATEGORIES, CATEGORY_IDS, type Category } from '../../shared/catalog';
+import { CATEGORY_IDS, type Category } from '../../shared/catalog';
+import { catName, lang, t, typeName } from '../i18n';
 import type { Plan } from '../../shared/types';
 import { api, type PlanResponse } from '../api';
 import { app, invalidate, onRender } from '../app';
 import { byId, clear, h, toast } from '../dom';
-import { countryName, plural, shortModel, tokens, usd } from '../format';
+import { countryName, shortModel, tokens, usd } from '../format';
 import { countByStatus } from '../model';
 import { clearRun, isReplaying, skipReplay, startLive, stopLive } from '../runs';
 
-const EXAMPLES = [
-  'Semi-conducteurs : ASML et ses liens dans le monde',
-  'Les terres rares entre la Chine et le reste du monde',
-  'Le gaz naturel liquéfié du Qatar',
-  'Le lithium en Amérique du Sud',
-  'Les câbles sous-marins de l’Atlantique',
-];
+const EXAMPLES = {
+  fr: ['Semi-conducteurs : ASML et ses liens dans le monde', 'Les terres rares entre la Chine et le reste du monde', 'Le détroit d’Ormuz', 'La Seconde Guerre mondiale', 'Les câbles sous-marins de l’Atlantique'],
+  en: ['Semiconductors: ASML and its links worldwide', 'Rare earths between China and the rest of the world', 'The Strait of Hormuz', 'World War II', 'Atlantic undersea cables'],
+}[lang];
 
 type Step =
   | { kind: 'form' }
@@ -35,11 +33,11 @@ export function initSearch(opts: { openSettings: () => void }): void {
 
 function teamReady(): { ok: boolean; message: string } {
   const s = app.server;
-  if (!s) return { ok: false, message: 'Connexion au serveur local…' };
+  if (!s) return { ok: false, message: '…' };
   const ready = new Set(s.providers.filter((p) => p.ready).map((p) => p.id));
-  if (ready.size === 0) return { ok: false, message: 'Aucune IA branchée. Ajoutez une clé, ou un modèle local (Ollama), dans les réglages.' };
-  if (!s.team.chef) return { ok: false, message: 'Choisissez le modèle du chef d’équipe dans les réglages.' };
-  if (!ready.has(s.team.chef.provider)) return { ok: false, message: `Le fournisseur du chef (${s.team.chef.provider}) n’est pas prêt.` };
+  if (ready.size === 0) return { ok: false, message: t('ready.noAi') };
+  if (!s.team.chef) return { ok: false, message: t('ready.noChef') };
+  if (!ready.has(s.team.chef.provider)) return { ok: false, message: t('ready.chefDown', { x: s.team.chef.provider }) };
   return { ok: true, message: '' };
 }
 
@@ -61,8 +59,8 @@ function formView(): HTMLElement {
     id: 'q',
     rows: 3,
     maxlength: 400,
-    placeholder: 'Un sujet, une entreprise, un conflit, une ressource…',
-    'aria-label': 'Sujet à cartographier',
+    placeholder: t('search.ph'),
+    'aria-label': t('search.label'),
     oninput: (e: Event) => {
       question = (e.target as HTMLTextAreaElement).value;
     },
@@ -72,9 +70,9 @@ function formView(): HTMLElement {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) form.requestSubmit();
   });
 
-  const cats = h('div', { class: 'chips', role: 'group', 'aria-label': 'Catégories (facultatif)' });
+  const cats = h('div', { class: 'chips', role: 'group', 'aria-label': t('search.cats') });
   for (const id of CATEGORY_IDS) {
-    const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(categories.has(id)), text: CATEGORIES[id] });
+    const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(categories.has(id)), text: catName(id) });
     b.addEventListener('click', () => {
       if (categories.has(id)) categories.delete(id);
       else categories.add(id);
@@ -99,29 +97,28 @@ function formView(): HTMLElement {
     );
   }
 
-  const submit = h('button', { type: 'submit', class: 'btn primary', text: 'Préparer la recherche', disabled: !ready.ok });
+  const submit = h('button', { type: 'submit', class: 'btn primary', text: t('search.go'), disabled: !ready.ok });
   const form = h(
     'form',
     { class: 'stack', onsubmit: (e: Event) => (e.preventDefault(), makePlan()) },
-    h('label', { class: 'field', for: 'q' }, 'Que voulez-vous comprendre ?'),
+    h('label', { class: 'field', for: 'q' }, t('search.label')),
     ta,
-    h('div', { class: 'tiny' }, 'Catégories (facultatif)'),
     cats,
-    h('div', { class: 'row' }, submit, h('span', { class: 'spacer' }), app.server?.hasDemo ? h('button', { type: 'button', class: 'btn', text: 'Voir la démo', onclick: () => document.dispatchEvent(new CustomEvent('geopolme:demo')) }) : null),
+    h('div', { class: 'row' }, submit, h('span', { class: 'spacer' }), app.server?.hasDemo ? h('button', { type: 'button', class: 'btn', text: t('demo'), onclick: () => document.dispatchEvent(new CustomEvent('geopolme:demo')) }) : null),
   );
   return h(
     'div',
     { class: 'stack' },
     form,
-    ready.ok ? null : h('div', { class: 'notice' }, ready.message, ' ', h('button', { type: 'button', class: 'linklike', text: 'Ouvrir les réglages', onclick: openSettings })),
-    h('h3', {}, 'Exemples'),
+    ready.ok ? null : h('div', { class: 'notice' }, ready.message, ' ', h('button', { type: 'button', class: 'linklike', text: t('settings'), onclick: openSettings })),
+    h('h3', {}, t('search.examples')),
     examples,
   );
 }
 
 async function makePlan(): Promise<void> {
   const q = question.trim();
-  if (q.length < 3) return toast('Écrivez un sujet d’au moins 3 caractères.', true);
+  if (q.length < 3) return toast(t('search.short'), true);
   const abort = new AbortController();
   step = { kind: 'planning', abort };
   render();
@@ -140,11 +137,10 @@ function planningView(): HTMLElement {
   return h(
     'div',
     { class: 'stack' },
-    h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, 'Le chef d’équipe lit la question…')),
-    h('p', { class: 'muted small' }, `« ${question.trim()} »`),
+    h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, t('plan.wait'))),
+    h('p', { class: 'muted small' }, t('q', { x: question.trim() })),
     chef ? h('div', { class: 'tiny' }, shortModel(`${chef.provider}:${chef.model}`)) : null,
-    h('p', { class: 'tiny' }, 'Il choisit l’acteur visé, découpe le sujet en angles et suggère combien d’agents envoyer. Un modèle local peut prendre une ou deux minutes.'),
-    h('div', {}, h('button', { type: 'button', class: 'btn small', text: 'Annuler', onclick: () => step.kind === 'planning' && step.abort.abort() })),
+    h('div', {}, h('button', { type: 'button', class: 'btn small', text: t('cancel'), onclick: () => step.kind === 'planning' && step.abort.abort() })),
   );
 }
 
@@ -153,10 +149,10 @@ function planningView(): HTMLElement {
 function estimateLine(res: PlanResponse, n: number): HTMLElement {
   const e = res.estimates[n - 1];
   if (!e) return h('span');
-  const tok = `≈ ${tokens(e.tokensIn + e.tokensOut)} jetons`;
-  if (e.free) return h('span', {}, tok, ' · ', h('b', {}, 'gratuit (modèles locaux)'));
-  if (e.costUsd === null) return h('span', {}, tok, ' · prix inconnu pour ', e.missingPrices.map(shortModel).join(', '));
-  return h('span', {}, tok, ' · ', h('b', {}, `≈ ${usd(e.costUsd)}`), ' sur vos comptes');
+  const tok = t('est.tokens', { x: tokens(e.tokensIn + e.tokensOut) });
+  if (e.free) return h('span', {}, tok, ' · ', h('b', {}, t('est.free')));
+  if (e.costUsd === null) return h('span', {}, tok, ' · ', t('est.noPrice'), ' ', e.missingPrices.map(shortModel).join(', '));
+  return h('span', {}, tok, ' · ', h('b', {}, `≈ ${usd(e.costUsd)}`));
 }
 
 function planView(res: PlanResponse): HTMLElement {
@@ -170,7 +166,7 @@ function planView(res: PlanResponse): HTMLElement {
   };
   for (const a of plan.angles) angles.append(h('li', {}, h('div', {}, h('b', {}, a.title), a.goal ? h('div', { class: 'tiny' }, a.goal) : null)));
 
-  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Nombre d’agents chercheurs' });
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('plan.agents') });
   for (let n = 1; n <= 5; n++) {
     const b = h('button', {
       type: 'button',
@@ -178,7 +174,7 @@ function planView(res: PlanResponse): HTMLElement {
       'aria-checked': String(n === current),
       'aria-pressed': String(n === current),
       class: n === plan.suggestedAgents ? 'suggested' : '',
-      title: n === plan.suggestedAgents ? 'Suggéré par le chef' : '',
+      title: n === plan.suggestedAgents ? t('plan.suggested') : '',
       disabled: n > maxAgents,
       text: n,
     });
@@ -201,27 +197,26 @@ function planView(res: PlanResponse): HTMLElement {
   return h(
     'div',
     { class: 'stack' },
-    h('div', { class: 'kicker' }, 'Plan du chef d’équipe'),
+    h('div', { class: 'kicker' }, t('plan')),
     h('p', { class: 'small', style: { margin: 0, lineHeight: '1.5' } }, plan.interpretation),
     focus
-      ? h('div', { class: 'row' }, h('span', { class: 'pill' }, 'Point de départ : ', h('b', {}, focus.name)), h('span', { class: 'tiny' }, `${ACTOR_TYPES[focus.type]} · ${countryName(focus.country)}`))
-      : h('div', { class: 'tiny' }, 'Pas d’acteur unique : les traits partiront de plusieurs points.'),
-    plan.privatePerson
-      ? h('div', { class: 'notice' }, 'Cette question vise une personne privée. GeopolMe ne trace pas les liens de particuliers : reformulez autour d’une organisation, d’un État ou d’une personne publique.')
+      ? h('div', { class: 'row' }, h('span', { class: 'pill' }, h('b', {}, focus.name)), h('span', { class: 'tiny' }, `${typeName(focus.type)} · ${countryName(focus.country)}`))
       : null,
-    h('h3', {}, 'Angles de recherche'),
+    plan.privatePerson
+      ? h('div', { class: 'notice' }, t('plan.private'))
+      : null,
+    h('h3', {}, t('plan.angles')),
     angles,
-    h('h3', {}, 'Agents chercheurs'),
-    h('div', { class: 'row' }, seg, h('span', { class: 'tiny' }, h('span', { style: { color: 'var(--officiel)' } }, '●'), ` suggéré : ${plan.suggestedAgents}`)),
+    h('h3', {}, t('plan.agents')),
+    h('div', { class: 'row' }, seg, h('span', { class: 'tiny' }, h('span', { style: { color: 'var(--officiel)' } }, '●'), ` ${t('plan.suggested')} : ${plan.suggestedAgents}`)),
     plan.rationale ? h('div', { class: 'tiny' }, plan.rationale) : null,
     est,
     h(
       'div',
       { class: 'row' },
-      h('button', { type: 'button', class: 'btn primary', text: 'Lancer', disabled: plan.privatePerson, onclick: () => launch(plan) }),
-      h('button', { type: 'button', class: 'btn', text: 'Modifier', onclick: () => ((step = { kind: 'form' }), render()) }),
+      h('button', { type: 'button', class: 'btn primary', text: t('plan.launch'), disabled: plan.privatePerson, onclick: () => launch(plan) }),
+      h('button', { type: 'button', class: 'btn', text: t('plan.edit'), onclick: () => ((step = { kind: 'form' }), render()) }),
     ),
-    h('div', { class: 'tiny' }, 'Chaque agent lit ses propres documents. Un vérificateur relit chaque lien avant qu’il prenne sa couleur.'),
   );
 }
 
@@ -245,22 +240,22 @@ function runView(): HTMLElement {
   const live = app.mode === 'live' && r.status === 'en_cours';
   const replaying = app.mode === 'replay' && isReplaying();
   const status = live
-    ? h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, 'Recherche en cours'))
+    ? h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, t('run.live')))
     : replaying
-      ? h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, 'Relecture de la recherche'))
-      : h('b', {}, r.status === 'fini' ? 'Recherche terminée' : r.status === 'arrete' ? 'Recherche arrêtée' : r.status === 'erreur' ? 'Erreur' : 'Recherche');
+      ? h('div', { class: 'row' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), h('b', {}, t('run.replay')))
+      : h('b', {}, t(`run.${r.status}` as 'run.fini'));
   const counts = h(
     'div',
     { class: 'row small muted' },
-    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.confirmee), ' confirmés'),
-    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.mention), ' mentions'),
-    n.proposee ? h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.proposee), ' en vérification') : null,
-    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.rejetee), ' écartés'),
+    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.confirmee), ' ', t('c.confirmee')),
+    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.mention), ' ', t('c.mention')),
+    n.proposee ? h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.proposee), ' ', t('c.proposee')) : null,
+    h('span', {}, h('b', { style: { color: 'var(--text)' } }, n.rejetee), ' ', t('c.rejetee')),
   );
   return h(
     'div',
     { class: 'stack' },
-    h('div', { class: 'kicker' }, r.demo ? 'Démo enregistrée' : 'Sujet'),
+    h('div', { class: 'kicker' }, r.demo ? t('demo') : t('run.subject')),
     h('div', { class: 'headline', style: { fontSize: '16px' } }, r.question),
     r.demo ? h('div', { class: 'notice info' }, r.demo.note) : null,
     status,
@@ -269,13 +264,13 @@ function runView(): HTMLElement {
     h(
       'div',
       { class: 'row' },
-      live ? h('button', { type: 'button', class: 'btn danger small', text: 'Arrêter', onclick: stopLive }) : null,
-      replaying ? h('button', { type: 'button', class: 'btn small', text: 'Tout afficher', onclick: skipReplay }) : null,
+      live ? h('button', { type: 'button', class: 'btn danger small', text: t('run.stop'), onclick: stopLive }) : null,
+      replaying ? h('button', { type: 'button', class: 'btn small', text: t('run.skip'), onclick: skipReplay }) : null,
       !live
         ? h('button', {
             type: 'button',
             class: 'btn small',
-            text: 'Nouvelle recherche',
+            text: t('run.new'),
             onclick: () => {
               clearRun();
               invalidate('run');
@@ -283,6 +278,6 @@ function runView(): HTMLElement {
           })
         : null,
     ),
-    h('div', { class: 'tiny' }, plural(r.sources.length, 'document lu', 'documents lus'), ' · ', plural(r.actors.length, 'acteur', 'acteurs')),
+    h('div', { class: 'tiny' }, t('n.doc', { n: r.sources.length }), ' · ', t('n.actor', { n: r.actors.length })),
   );
 }

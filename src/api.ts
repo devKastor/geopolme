@@ -1,4 +1,5 @@
 import type { Category } from '../shared/catalog';
+import { lang, t } from './i18n';
 import type { Estimate, Ledger, ModelRef, Plan, ProviderId, RunFile, RunSummary, TimedEvent } from '../shared/types';
 
 export interface ProviderState {
@@ -43,9 +44,9 @@ export interface PlanResponse {
 
 // Version de démonstration publique (npm run build:demo) : aucune IA, aucun serveur, la démo se rejoue seule.
 export const STATIC = import.meta.env.VITE_GEOPOLME_STATIC === '1';
-export const STATIC_MESSAGE = 'Version de démonstration : installez GeopolMe sur votre ordinateur pour lancer vos propres recherches.';
+export const STATIC_MESSAGE = t('static');
 let demoFile: Promise<RunFile> | null = null;
-const loadDemo = () => (demoFile ??= fetch(new URL('demo.json', document.baseURI)).then((r) => r.json() as Promise<RunFile>));
+const loadDemo = () => (demoFile ??= fetch(new URL(lang === 'en' ? 'demo.en.json' : 'demo.json', document.baseURI)).then((r) => r.json() as Promise<RunFile>));
 
 async function staticCall<T>(method: string, path: string): Promise<T> {
   const demo = await loadDemo();
@@ -54,7 +55,7 @@ async function staticCall<T>(method: string, path: string): Promise<T> {
     const runs: RunSummary[] = [{ id: s.id, question: s.question, createdAt: s.createdAt, status: s.status, confirmed: s.claims.filter((c) => c.status === 'confirmee').length, demo: true }];
     return { providers: [], team: { chef: null, chercheurs: [], verificateur: null, contradicteur: null }, prices: {}, knownPrices: {}, budgetTokens: 0, blockedDomains: [], runs, activeRunId: null, hasDemo: true } as T;
   }
-  if (method === 'GET' && (path === '/api/demo' || path === `/api/runs/${demo.state.id}`)) return demo as T;
+  if (method === 'GET' && (path.startsWith('/api/demo') || path === `/api/runs/${demo.state.id}`)) return demo as T;
   if (method === 'GET' && path === '/api/consommation') return {} as T;
   throw new Error(STATIC_MESSAGE);
 }
@@ -63,7 +64,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   if (STATIC) return staticCall<T>(method, path);
   const res = await fetch(path, {
     method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: { 'x-geopolme-lang': lang, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
@@ -83,7 +84,7 @@ export const api = {
   stopRun: (id: string) => call<{ ok: boolean }>('POST', `/api/runs/${id}/stop`, {}),
   run: (id: string) => call<RunFile>('GET', `/api/runs/${id}`),
   deleteRun: (id: string) => call<{ ok: boolean }>('DELETE', `/api/runs/${id}`),
-  demo: () => call<RunFile>('GET', '/api/demo'),
+  demo: () => call<RunFile>('GET', `/api/demo?lang=${lang}`),
   usage: () => call<Ledger>('GET', '/api/consommation'),
   report: (runId: string, claimId: string, reason: string) => call<{ ok: boolean }>('POST', '/api/signalements', { runId, claimId, reason }),
   block: (domain: string) => call<ServerState>('POST', '/api/blocklist', { domain }),

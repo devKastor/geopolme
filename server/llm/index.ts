@@ -1,3 +1,4 @@
+import { L, currentLang } from '../i18n';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
@@ -73,11 +74,11 @@ function anthropicClient(cfg: ProviderConfig): Anthropic {
 }
 
 function anthropicError(err: unknown): LlmError {
-  if (err instanceof Anthropic.AuthenticationError) return new LlmError('Clé Anthropic refusée.', 'cle');
-  if (err instanceof Anthropic.PermissionDeniedError) return new LlmError('Cette clé n’a pas accès à ce modèle.', 'cle');
-  if (err instanceof Anthropic.RateLimitError) return new LlmError('Limite de débit Anthropic atteinte, réessayez plus tard.', 'debit');
-  if (err instanceof Anthropic.APIUserAbortError) return new LlmError('Appel annulé.', 'annule');
-  if (err instanceof Anthropic.APIConnectionError) return new LlmError('Anthropic injoignable.', 'reseau');
+  if (err instanceof Anthropic.AuthenticationError) return new LlmError(L('Clé Anthropic refusée.', 'Anthropic key refused.'), 'cle');
+  if (err instanceof Anthropic.PermissionDeniedError) return new LlmError(L('Cette clé n’a pas accès à ce modèle.', 'This key cannot use this model.'), 'cle');
+  if (err instanceof Anthropic.RateLimitError) return new LlmError(L('Limite de débit Anthropic atteinte, réessayez plus tard.', 'Anthropic rate limit reached, try later.'), 'debit');
+  if (err instanceof Anthropic.APIUserAbortError) return new LlmError(L('Appel annulé.', 'Call cancelled.'), 'annule');
+  if (err instanceof Anthropic.APIConnectionError) return new LlmError(L('Anthropic injoignable.', 'Anthropic unreachable.'), 'reseau');
   if (err instanceof Anthropic.APIError) return new LlmError(`Erreur Anthropic ${err.status ?? ''} : ${err.message}`, 'reponse');
   return new LlmError(err instanceof Error ? err.message : String(err), 'reponse');
 }
@@ -100,12 +101,12 @@ async function anthropicJson(cfg: ProviderConfig, model: string, req: JsonReques
         { ...base, output_config: outputConfig as never, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' },
         { signal: req.signal },
       );
-      if (res.stop_reason === 'refusal') throw new LlmError('Le modèle a refusé cette tâche.', 'refus');
+      if (res.stop_reason === 'refusal') throw new LlmError(L('Le modèle a refusé cette tâche.', 'The model refused this task.'), 'refus');
       const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
       return { text, usage: { input: res.usage.input_tokens, output: res.usage.output_tokens } };
     }
     const res = await client.messages.create({ ...base, output_config: outputConfig }, { signal: req.signal });
-    if (res.stop_reason === 'refusal') throw new LlmError('Le modèle a refusé cette tâche.', 'refus');
+    if (res.stop_reason === 'refusal') throw new LlmError(L('Le modèle a refusé cette tâche.', 'The model refused this task.'), 'refus');
     const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     return { text, usage: { input: res.usage.input_tokens, output: res.usage.output_tokens } };
   } catch (err) {
@@ -141,7 +142,7 @@ async function httpJson(url: string, init: RequestInit, label: string): Promise<
     res = await fetch(url, init);
   } catch (err) {
     if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
-      throw new LlmError(err.name === 'TimeoutError' ? `${label} : délai dépassé.` : 'Appel annulé.', err.name === 'TimeoutError' ? 'reseau' : 'annule');
+      throw new LlmError(err.name === 'TimeoutError' ? `${label} : ${L('délai dépassé.', 'timed out.')}` : L('Appel annulé.', 'Call cancelled.'), err.name === 'TimeoutError' ? 'reseau' : 'annule');
     }
     throw new LlmError(`${label} injoignable.`, 'reseau');
   }
@@ -152,8 +153,8 @@ async function httpJson(url: string, init: RequestInit, label: string): Promise<
   } catch {
     // Corps non JSON : gardé en texte pour le message d'erreur.
   }
-  if (res.status === 401 || res.status === 403) throw new LlmError(`${label} : clé refusée.`, 'cle');
-  if (res.status === 429) throw new LlmError(`${label} : limite de débit atteinte.`, 'debit');
+  if (res.status === 401 || res.status === 403) throw new LlmError(`${label} : ${L('clé refusée.', 'key refused.')}`, 'cle');
+  if (res.status === 429) throw new LlmError(`${label} : ${L('limite de débit atteinte.', 'rate limit reached.')}`, 'debit');
   return { status: res.status, body };
 }
 
@@ -190,7 +191,7 @@ async function openaiJson(def: ProviderDef, cfg: ProviderConfig, model: string, 
 
 async function openaiModels(def: ProviderDef, cfg: ProviderConfig): Promise<string[]> {
   const base = (cfg.baseUrl || def.baseUrl).replace(/\/+$/, '');
-  if (!base) throw new LlmError('Adresse du service manquante.', 'config');
+  if (!base) throw new LlmError(L('Adresse du service manquante.', 'Service URL missing.'), 'config');
   const headers: Record<string, string> = {};
   if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
   const res = await httpJson(`${base}/models`, { headers, signal: AbortSignal.timeout(20_000) }, def.label);
@@ -257,8 +258,15 @@ function rawCall(ref: ModelRef, req: JsonRequest): Promise<RawResult> {
   return openaiJson(def, cfg, ref.model, req);
 }
 
-export async function callJson(ref: ModelRef, req: JsonRequest): Promise<JsonResult> {
-  if (!providerReady(ref.provider)) throw new LlmError(`${PROVIDERS[ref.provider].label} n’est pas configuré.`, 'config');
+// Les consignes sont écrites en français et disent « en français » là où le modèle écrit pour l'utilisateur.
+// En anglais, on remplace ces mentions : les sorties suivent la langue de l'interface, les sources gardent la leur.
+export function localize(text: string, lang: 'fr' | 'en' = currentLang()): string {
+  return lang === 'en' ? text.replace(/en français/g, 'en anglais (English)') : text;
+}
+
+export async function callJson(ref: ModelRef, req0: JsonRequest): Promise<JsonResult> {
+  const req = { ...req0, system: localize(req0.system), user: localize(req0.user) };
+  if (!providerReady(ref.provider)) throw new LlmError(`${PROVIDERS[ref.provider].label} : ${L('non configuré.', 'not configured.')}`, 'config');
   return semFor(PROVIDERS[ref.provider]).run(async () => {
     const usage: TokenUsage = { input: 0, output: 0 };
     const add = (u: TokenUsage) => {
@@ -285,7 +293,7 @@ export async function callJson(ref: ModelRef, req: JsonRequest): Promise<JsonRes
       try {
         return { data: parseLooseJson(raw.text), usage };
       } catch {
-        throw new LlmError('Le modèle n’a pas rendu de JSON lisible.', 'reponse', usage);
+        throw new LlmError(L('Le modèle n’a pas rendu de JSON lisible.', 'The model returned unreadable JSON.'), 'reponse', usage);
       }
     }
   });
