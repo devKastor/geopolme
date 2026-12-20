@@ -5,3 +5,4 @@ dist/
 scripts/__pycache__/
 dist-demo/
 dist-web/
+.vercel

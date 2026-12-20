@@ -1,6 +1,6 @@
 // Vérifie une licence pour l'écran d'activation de la version web (même contrôle que le relais).
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { licenceOk } from './relais';
+import { licenceOk } from './relais.js';
 
 // shortcut: limite par instance ; kastor.ca reste l'arbitre de la validité.
 const tries = new Map<string, { n: number; since: number }>();

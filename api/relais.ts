@@ -3,7 +3,7 @@
 // Mêmes protections que la version locale (safeGet) : http(s) seulement, aucune adresse privée
 // (vérifiée à la résolution DNS), redirections revérifiées, taille et délai limités.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { safeGet } from '../server/sources/fetcher';
+import { safeGet } from '../server/sources/fetcher.js';
 
 const VALIDATE = process.env.KASTOR_LICENCE_API ?? 'https://kastor.ca/api/license/validate';
 const LICENCE_TTL = 10 * 60_000;
