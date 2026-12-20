@@ -101,6 +101,7 @@ export const fr = {
   'tab.list': 'Liste',
   'tab.markets': 'Marchés',
   'lang.switch': 'Switch to English',
+  'aria.sheet': 'Agrandir ou réduire le panneau',
   'map.title': 'Carte des liens',
   'map.desc': 'Carte du monde : chaque trait relie deux acteurs. La Liste donne les mêmes liens en tableau.',
   'aria.search': 'Recherche',

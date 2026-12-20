@@ -7,6 +7,8 @@ import { fallbackAnchor, type Country } from './world';
 
 export const W = 1600;
 export const H = 800;
+// Même seuil que la mise en page « téléphone » de styles.css.
+export const COMPACT = '(max-width: 760px), (max-height: 520px)';
 
 export type Target = { kind: 'actor' | 'edge' | 'country'; id: string };
 
@@ -131,8 +133,9 @@ export class WorldMap {
     }
 
     this.zoomer = zoom<SVGSVGElement, unknown>()
-      .scaleExtent([1, 14])
-      .translateExtent([[-W * 0.25, -H * 0.25], [W * 1.25, H * 1.25]])
+      .scaleExtent([matchMedia(COMPACT).matches ? 0.4 : 1, 14])
+      // Dézoomé sous 1 (téléphone), la limite doit laisser le monde se ranger à côté des panneaux.
+      .translateExtent(matchMedia(COMPACT).matches ? [[-W * 1.5, -H * 1.5], [W * 2.5, H * 2.5]] : [[-W * 0.25, -H * 0.25], [W * 1.25, H * 1.25]])
       .on('zoom', (ev: { transform: ZoomTransform; sourceEvent: Event | null }) => {
         if (ev.sourceEvent) this.userMoved = true;
         this.root.setAttribute('transform', ev.transform.toString());
@@ -547,6 +550,21 @@ export class WorldMap {
     const sc = Math.min(r.width / W, r.height / H);
     const ox = (r.width - W * sc) / 2;
     const oy = (r.height - H * sc) / 2;
+    if (matchMedia(COMPACT).matches) {
+      // Téléphone : l'espace libre est entre la barre d'outils et les panneaux du bas, mesurés pour de vrai.
+      const top = (document.getElementById('toolbar')?.getBoundingClientRect().bottom ?? 48) + 8;
+      let bottom = r.height - 8;
+      let right = r.width - 8;
+      for (const id of ['left', 'dock']) {
+        const e = document.getElementById(id);
+        if (!e || e.hidden) continue;
+        const b = e.getBoundingClientRect();
+        // Un panneau étroit collé à droite (téléphone à l'horizontale) réduit la largeur ; sinon, la hauteur.
+        if (b.width < r.width * 0.6 && b.left >= r.width * 0.4) right = Math.min(right, b.left - 8);
+        else bottom = Math.min(bottom, b.top - 8);
+      }
+      return { x0: (8 - ox) / sc, y0: (top - oy) / sc, x1: (Math.max(right, 120) - ox) / sc, y1: (Math.max(bottom, top + 80) - oy) / sc };
+    }
     const wide = r.width > 980;
     const left = wide ? 404 : 16;
     const top = wide ? 70 : r.height * 0.48;
@@ -559,7 +577,8 @@ export class WorldMap {
     const f = this.freeArea();
     const bw = Math.max(x1 - x0, 60);
     const bh = Math.max(y1 - y0, 40);
-    const k = Math.max(1, Math.min(maxK, Math.min((f.x1 - f.x0) / bw, (f.y1 - f.y0) / bh)));
+    // Sur téléphone, on peut dézoomer sous 1 pour que tout tienne à côté des panneaux.
+    const k = Math.max(matchMedia(COMPACT).matches ? 0.4 : 1, Math.min(maxK, Math.min((f.x1 - f.x0) / bw, (f.y1 - f.y0) / bh)));
     const tx = (f.x0 + f.x1) / 2 - k * ((x0 + x1) / 2);
     const ty = (f.y0 + f.y1) / 2 - k * ((y0 + y1) / 2);
     const t = zoomIdentity.translate(tx, ty).scale(k);
@@ -571,6 +590,8 @@ export class WorldMap {
   // Le monde entier occupe tout l'écran, sous les panneaux translucides : c'est la carte, pas une vignette.
   // Seul le cadrage sur des liens (fitNodes) évite les panneaux.
   fitWorld(ms = 0): void {
+    // Téléphone : le monde se centre dans la bande visible, entre la barre d'outils et le tiroir.
+    if (matchMedia(COMPACT).matches) return this.fitBox(0, 60, W, H - 60, ms, 1);
     const sel = select(this.svg);
     if (ms > 0 && !reduced.matches) sel.transition().duration(ms).ease(easeCubicInOut).call(this.zoomer.transform, zoomIdentity);
     else sel.call(this.zoomer.transform, zoomIdentity);
@@ -585,7 +606,7 @@ export class WorldMap {
     }
     // Marge en pixels d'écran, convertie en unités de carte : les étiquettes sont à droite des points.
     const f = this.freeArea();
-    const sc = Math.max(1, Math.min(5, Math.min((f.x1 - f.x0) / Math.max(x1 - x0, 60), (f.y1 - f.y0) / Math.max(y1 - y0, 40))));
+    const sc = Math.max(matchMedia(COMPACT).matches ? 0.4 : 1, Math.min(5, Math.min((f.x1 - f.x0) / Math.max(x1 - x0, 60), (f.y1 - f.y0) / Math.max(y1 - y0, 40))));
     const longest = Math.max(...list.map((n) => (n.actor.type === 'etat' ? 0 : Math.min(n.actor.name.length, 25))));
     const right = Math.min(220, 20 + longest * 6.5) / sc;
     this.fitBox(x0 - 40 / sc, y0 - 50 / sc, x1 + right, y1 + 30 / sc, ms);

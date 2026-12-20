@@ -96,6 +96,7 @@ export const en: Record<keyof typeof fr, string> = {
   'tab.list': 'List',
   'tab.markets': 'Markets',
   'lang.switch': 'Passer en français',
+  'aria.sheet': 'Expand or collapse the panel',
   'map.title': 'Link map',
   'map.desc': 'World map: each line joins two actors. The List shows the same links as a table.',
   'aria.search': 'Search',

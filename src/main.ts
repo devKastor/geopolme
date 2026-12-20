@@ -133,6 +133,12 @@ document.querySelectorAll<HTMLButtonElement>('#toolbar [data-tab]').forEach((b) 
 });
 byId('open-settings').addEventListener('click', openSettings);
 
+// Téléphone : le panneau de gauche devient un tiroir en bas, qu'on agrandit d'un geste.
+byId('sheet-toggle').addEventListener('click', () => {
+  const open = byId('left').classList.toggle('open');
+  byId('sheet-toggle').setAttribute('aria-expanded', String(open));
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || byId<HTMLDialogElement>('settings').open) return;
   if (app.selection) select(null);

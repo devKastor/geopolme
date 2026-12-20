@@ -371,3 +371,40 @@ article.module .net { margin: 4px 0; padding-left: 16px; }
 @media (max-width: 900px) { #story { left: 16px; right: 16px; } }
 @media (prefers-reduced-motion: reduce) { #story, .story-text { animation: none; } }
 #toolbar .lang { font-size: 11.5px; letter-spacing: 0.06em; font-weight: 640; }
+
+/* ---------- Téléphone : barre d'outils en haut, panneau en tiroir en bas, la carte au milieu ---------- */
+#sheet-toggle { display: none; }
+@media (max-width: 760px), (max-height: 520px) {
+  #toolbar { top: 8px; left: 8px; right: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+  #toolbar::-webkit-scrollbar { display: none; }
+  #toolbar button { flex: none; padding: 6px 10px; font-size: 13px; }
+
+  #left { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 34vh; padding: 10px 14px 14px; border-radius: 16px 16px 0 0; transition: max-height 0.25s ease; z-index: 3; }
+  #left.open { max-height: 82vh; }
+  #app:has(#dock:not([hidden])) #left:not(.open), #app:has(#story:not([hidden])) #left:not(.open) { max-height: 58px; overflow: hidden; }
+  #left .brand { position: sticky; top: -10px; margin: -10px -14px 8px; padding: 10px 14px 6px; background: var(--panel-solid); z-index: 1; }
+  .brand p { display: none; }
+  .brand h1 { font-size: 16px; }
+  .logo { width: 26px; height: 26px; }
+  #sheet-toggle { display: grid; place-items: center; margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--panel-border); background: none; color: var(--text); cursor: pointer; }
+  #sheet-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+  #left.open #sheet-toggle svg { transform: rotate(180deg); }
+
+  #legend, #timeline, #credits { display: none; }
+  #dock { left: 0; right: 0; bottom: 58px; height: min(var(--dock-h), 38vh); border-radius: 16px 16px 0 0; padding: 6px 10px 8px; z-index: 2; }
+  #drawer:not([hidden]) ~ #dock { right: 0; }
+  .chrono-wrap { grid-template-columns: 1fr; }
+  .chrono-side { display: none; }
+  .bourse-wrap { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+  .bourse-side { order: -1; max-height: 5.5em; }
+  #drawer { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 70vh; border-radius: 16px 16px 0 0; z-index: 4; }
+  #story { top: 56px; left: 8px; right: 8px; width: auto; min-width: 0; max-height: 40vh; overflow: auto; }
+  #welcome { left: 8px; right: 8px; top: 56px; transform: none; width: auto; max-height: calc(100vh - 34vh - 72px); overflow: auto; }
+}
+/* Téléphone à l'horizontale : trop peu de hauteur pour empiler, les modules passent à droite. */
+@media (max-height: 520px) and (min-width: 640px) {
+  #left { right: auto; width: min(400px, 46vw); }
+  #dock { left: auto; right: 0; top: 56px; bottom: 0; width: 50vw; height: auto; border-radius: 16px 0 0 0; }
+  #app:has(#dock:not([hidden])) #left:not(.open) { max-height: 58px; }
+}
+@media (prefers-reduced-motion: reduce) { #left, #sheet-toggle svg { transition: none; } }
