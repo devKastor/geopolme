@@ -70,6 +70,8 @@ const EFFORT_MODELS = /^claude-(opus-(4-[5-9]|5)|sonnet-(4-6|5)|haiku-5|fable|my
 
 function anthropicClient(cfg: ProviderConfig): Anthropic {
   // Sans clé saisie : session locale (ANTHROPIC_API_KEY ou « ant auth login »).
+  // Version web : c'est la clé de l'utilisateur, dans son propre navigateur, jamais celle d'un site.
+  if (typeof window !== 'undefined') return new Anthropic({ apiKey: cfg.key ?? '', dangerouslyAllowBrowser: true });
   return cfg.key ? new Anthropic({ apiKey: cfg.key }) : new Anthropic();
 }
 

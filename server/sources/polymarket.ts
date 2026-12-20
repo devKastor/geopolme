@@ -1,4 +1,5 @@
 import type { Market } from '../../shared/types';
+import { netFetch } from '../host/node';
 
 // Marchés de prédiction : du contexte, jamais une preuve. Lecture seule, sans compte.
 
@@ -47,7 +48,7 @@ export async function searchMarkets(queries: string[], keywords: string[], signa
     u.searchParams.set('q', q.slice(0, 80));
     u.searchParams.set('limit_per_type', '8');
     try {
-      const res = await fetch(u, { signal: AbortSignal.timeout(12_000) });
+      const res = await netFetch(u, { signal: AbortSignal.timeout(12_000) });
       if (!res.ok) continue;
       const j = (await res.json()) as { events?: RawEvent[] };
       const events = (j.events ?? []).filter((e) => e.active && !e.closed).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0));

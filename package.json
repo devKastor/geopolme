@@ -10,7 +10,9 @@
     "start": "vite build && NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "build:demo": "VITE_GEOPOLME_STATIC=1 vite build --base ./ --outDir dist-demo && cp demo/demo.json demo/demo.en.json dist-demo/"
+    "build:demo": "VITE_GEOPOLME_STATIC=1 vite build --base ./ --outDir dist-demo && cp demo/demo.json demo/demo.en.json dist-demo/",
+    "dev:web": "VITE_GEOPOLME_WEB=1 GEOPOLME_RELAIS_SANS_LICENCE=1 vite --port 5210 --strictPort",
+    "build:web": "VITE_GEOPOLME_WEB=1 vite build --outDir dist-web && cp demo/demo.json demo/demo.en.json dist-web/"
   },
   "engines": {
     "node": ">=20"

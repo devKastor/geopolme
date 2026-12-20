@@ -60,8 +60,29 @@ async function staticCall<T>(method: string, path: string): Promise<T> {
   throw new Error(STATIC_MESSAGE);
 }
 
+// Version web payante (npm run build:web) : le moteur tourne dans cette page, sans serveur local.
+export const WEB = import.meta.env.VITE_GEOPOLME_WEB === '1';
+type Engine = { route: typeof import('../server/router').route; getJob: typeof import('../server/pipeline/run').getJob; withLang: typeof import('../server/i18n').withLang };
+let engine: Promise<Engine> | null = null;
+const loadEngine = () =>
+  (engine ??= (async () => {
+    const host = await import('../server/host/node');
+    await (host as unknown as { ready: () => Promise<void> }).ready();
+    const [router, run, i18n] = await Promise.all([import('../server/router'), import('../server/pipeline/run'), import('../server/i18n')]);
+    return { route: router.route, getJob: run.getJob, withLang: i18n.withLang };
+  })());
+
+async function webCall<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const e = await loadEngine();
+  const u = new URL(path, location.origin);
+  // Même message d'erreur que le serveur local ; une copie du corps comme s'il avait voyagé.
+  const copy = body === undefined ? {} : JSON.parse(JSON.stringify(body));
+  return e.withLang(lang, () => e.route({ method, path: u.pathname, query: u.searchParams, body: async () => copy })) as Promise<T>;
+}
+
 async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if (STATIC) return staticCall<T>(method, path);
+  if (WEB) return webCall<T>(method, path, body);
   const res = await fetch(path, {
     method,
     headers: { 'x-geopolme-lang': lang, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
@@ -94,6 +115,7 @@ export const api = {
 // Suit une recherche en direct. Au rebranchement, le serveur renvoie tout depuis le début :
 // on saute ce qui a déjà été appliqué.
 export function follow(id: string, onEvent: (te: TimedEvent) => void, onEnd: () => void): () => void {
+  if (WEB) return followWeb(id, onEvent, onEnd);
   let applied = 0;
   let seen = 0;
   const es = new EventSource(`/api/runs/${id}/events`);
@@ -112,4 +134,27 @@ export function follow(id: string, onEvent: (te: TimedEvent) => void, onEnd: () 
     }
   };
   return () => es.close();
+}
+
+// Version web : on écoute la recherche directement, dans la page.
+function followWeb(id: string, onEvent: (te: TimedEvent) => void, onEnd: () => void): () => void {
+  let off: (() => void) | null = null;
+  let closed = false;
+  void loadEngine().then((e) => {
+    const job = e.getJob(id);
+    if (closed || !job) return onEnd();
+    for (const te of job.events) onEvent(te);
+    if (job.state.status !== 'en_cours') return onEnd();
+    off = job.on((te) => {
+      onEvent(te);
+      if (te.e.type === 'done') {
+        off?.();
+        onEnd();
+      }
+    });
+  });
+  return () => {
+    closed = true;
+    off?.();
+  };
 }

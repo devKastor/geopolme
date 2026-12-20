@@ -18,7 +18,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   mistral: { id: 'mistral', label: 'Mistral', kind: 'openai', baseUrl: 'https://api.mistral.ai/v1', needsKey: true, keyHelp: 'console.mistral.ai → API Keys', concurrency: 3 },
   openrouter: { id: 'openrouter', label: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true, keyHelp: 'openrouter.ai → Keys', concurrency: 4 },
   groq: { id: 'groq', label: 'Groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', needsKey: true, keyHelp: 'console.groq.com → API Keys', concurrency: 3 },
-  ollama: { id: 'ollama', label: 'Ollama (sur cet ordinateur)', kind: 'ollama', baseUrl: process.env.GEOPOLME_OLLAMA_URL || 'http://127.0.0.1:11434', needsKey: false, editableUrl: true, concurrency: 2 },
+  ollama: { id: 'ollama', label: 'Ollama (sur cet ordinateur)', kind: 'ollama', baseUrl: (typeof process !== 'undefined' && process.env.GEOPOLME_OLLAMA_URL) || 'http://127.0.0.1:11434', needsKey: false, editableUrl: true, concurrency: 2 },
   compatible: { id: 'compatible', label: 'Autre service compatible OpenAI', kind: 'openai', baseUrl: '', needsKey: false, editableUrl: true, concurrency: 2 },
 };
 

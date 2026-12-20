@@ -1,5 +1,6 @@
+import { needsLicence, openLicence } from './ui/licence';
 import './styles.css';
-import { api, STATIC } from './api';
+import { api, STATIC, WEB } from './api';
 import { actorName, app, invalidate, onRender, openPanel, select, type Panel } from './app';
 import { byId, clear, h, toast } from './dom';
 import { countryName } from './format';
@@ -242,6 +243,11 @@ void (async () => {
   renderWelcome();
   invalidate('run');
   if (STATIC) return void playDemo();
+  if (needsLicence()) openLicence(() => void playDemo());
+  // Version web : la recherche vit dans cet onglet. Le navigateur demande confirmation avant de le quitter.
+  if (WEB) window.addEventListener('beforeunload', (ev) => {
+    if (app.server?.activeRunId) ev.preventDefault();
+  });
   await followActive();
   window.setInterval(() => void watchServer(), 4000);
 })();

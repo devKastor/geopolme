@@ -1,5 +1,5 @@
 import type { ModelRef } from '../../shared/types';
-import { api, type ProviderState, type ServerState, type Team } from '../api';
+import { api, WEB, type ProviderState, type ServerState, type Team } from '../api';
 import { app, invalidate } from '../app';
 import { byId, clear, extLink, h, toast } from '../dom';
 import { shortModel } from '../format';
@@ -51,7 +51,7 @@ function render(): void {
   const body = h('div', { class: 'settings-body' });
   body.append(
     h('div', { class: 'row' }, h('h2', { style: { margin: 0, fontSize: '18px' } }, t('settings')), h('span', { class: 'spacer' }), h('button', { type: 'button', class: 'btn small', text: t('close'), onclick: () => dialog().close() })),
-    h('p', { class: 'tiny' }, t('set.keys')),
+    h('p', { class: 'tiny' }, t(WEB ? 'set.keysWeb' : 'set.keys')),
     h('h3', {}, t('set.providers')),
     h('div', { class: 'providers' }, ...s.providers.map(providerCard)),
   );

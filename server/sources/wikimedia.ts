@@ -1,3 +1,4 @@
+import { netFetch } from '../host/node';
 // File commune pour Wikipédia et Wikidata : Wikimedia refuse les rafales (erreur 429).
 // Une requête à la fois, une par seconde ; sur un 429, on attend de plus en plus longtemps (3 essais).
 
@@ -14,7 +15,7 @@ async function once(url: URL, signal?: AbortSignal): Promise<Response> {
   if (wait > 0) await sleep(wait);
   nextAt = Date.now() + GAP_MS;
   const timeout = AbortSignal.timeout(15_000);
-  return fetch(url, { headers: { 'user-agent': UA }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  return netFetch(url, { headers: { 'user-agent': UA }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
 }
 
 export function wmJson(url: URL, signal?: AbortSignal): Promise<unknown> {

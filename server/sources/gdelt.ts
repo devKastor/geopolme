@@ -1,5 +1,6 @@
 import { L } from '../i18n';
 import { z } from 'zod';
+import { netFetch } from '../host/node';
 
 // GDELT : actualité mondiale, libre pour tout usage (citer la source).
 // Une requête toutes les 5 secondes au plus, pour toute l'application.
@@ -52,7 +53,7 @@ export function gdeltArticles(query: string, max = 10, signal?: AbortSignal): Pr
     u.searchParams.set('maxrecords', String(Math.min(max, 50)));
     u.searchParams.set('sort', 'hybridrel');
     try {
-      const res = await fetch(u, { headers: { 'user-agent': 'GeopolMe/0.1 (prototype local)' }, signal: AbortSignal.timeout(25_000) });
+      const res = await netFetch(u, { headers: { 'user-agent': 'GeopolMe/0.1 (prototype local)' }, signal: AbortSignal.timeout(25_000) });
       const text = await res.text();
       if (res.status === 429) {
         pausedUntil = Date.now() + 120_000;

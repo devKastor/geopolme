@@ -2,6 +2,7 @@ import { L } from '../i18n';
 import { z } from 'zod';
 import { HttpError } from '../http';
 import { wmJson } from '../sources/wikimedia';
+import { netFetch } from '../host/node';
 
 // Module Bourse, côté serveur.
 // - Le symbole d'une société vient de Wikidata (P414 place boursière, qualificatif P249 symbole).
@@ -137,7 +138,7 @@ export async function series(symbolRaw: string, range: (typeof RANGES)[number]):
   const u = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
   u.searchParams.set('range', range);
   u.searchParams.set('interval', range === '1y' ? '1d' : range === '5y' ? '1wk' : '1mo');
-  const res = await fetch(u, { headers: { 'user-agent': 'GeopolMe/0.1 (prototype local)' }, signal: AbortSignal.timeout(15_000) });
+  const res = await netFetch(u, { headers: { 'user-agent': 'GeopolMe/0.1 (prototype local)' }, signal: AbortSignal.timeout(15_000) });
   if (res.status === 404) throw new HttpError(404, L(`Aucun cours pour ${symbol}.`, `No prices for ${symbol}.`));
   if (!res.ok) throw new HttpError(502, L(`Cours indisponibles (${res.status}).`, `Prices unavailable (${res.status}).`));
   const r = ChartSchema.parse(await res.json()).chart.result?.[0];
