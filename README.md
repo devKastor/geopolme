@@ -1,6 +1,6 @@
 # GeopolMe
 
-*[Français](README.fr.md)*
+*[Français](README.fr.md)* · **[Live demo](https://devkastor.github.io/geopolme/)** (no key, no install)
 
 The world's links, sourced. Ask a question ("semiconductors around ASML", "Qatar's gas"). A team of AI agents reads Wikipedia, the official pages Wikipedia cites and the news (GDELT). It then draws the links between states, companies and institutions on a world map.
 

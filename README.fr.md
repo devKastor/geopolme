@@ -1,6 +1,6 @@
 # GeopolMe
 
-*[English](README.md)*
+*[English](README.md)* · **[Démo en ligne](https://devkastor.github.io/geopolme/)** (sans clé ni installation)
 
 Les liens du monde, sourcés. Posez une question (« les semi-conducteurs autour d'ASML », « le gaz du Qatar »). Une équipe d'IA lit Wikipédia, les pages officielles que Wikipédia cite et l'actualité (GDELT). Elle trace ensuite sur une carte du monde les liens entre États, entreprises et institutions.
 
