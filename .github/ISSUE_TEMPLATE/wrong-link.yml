@@ -1,0 +1,18 @@
+name: Wrong link
+description: A link on the map is false or badly sourced.
+labels: [wrong-link]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Which link?
+      placeholder: "ASML → HMI (subsidiary)"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it wrong?
+      description: Point to a better source if you have one.
+    validations:
+      required: true
