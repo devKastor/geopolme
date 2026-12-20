@@ -1,11 +1,11 @@
 import countries from 'i18n-iso-countries';
-import { createRequire } from 'node:module';
+import enCountries from 'i18n-iso-countries/langs/en.json';
+import frCountries from 'i18n-iso-countries/langs/fr.json';
 import type { Actor, ActorInfo, ActorType } from '../../shared/types';
 import type { RawActor } from './schemas';
 
-const require = createRequire(import.meta.url);
-countries.registerLocale(require('i18n-iso-countries/langs/en.json'));
-countries.registerLocale(require('i18n-iso-countries/langs/fr.json'));
+countries.registerLocale(enCountries);
+countries.registerLocale(frCountries);
 
 const SUFFIXES = new Set([
   'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'plc', 'llc', 'sa', 'nv', 'bv', 'ag',

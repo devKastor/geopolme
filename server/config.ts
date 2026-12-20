@@ -1,13 +1,11 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { z } from 'zod';
 import { PROVIDER_IDS } from '../shared/catalog';
 import type { ModelRef, ProviderId } from '../shared/types';
 
-// Les clés vivent hors du dépôt, dans un fichier lisible par l'utilisateur seul.
-export const HOME = process.env.GEOPOLME_HOME ?? path.join(os.homedir(), '.config', 'geopolme');
-const FILE = path.join(HOME, 'config.json');
+import { docs } from './host/node';
+
+// Les clés vivent hors du dépôt, dans un document lisible par l'utilisateur seul (voir host/).
+const FILE = 'config.json';
 
 const ModelRefSchema = z.object({ provider: z.enum(PROVIDER_IDS), model: z.string().min(1).max(200) });
 
@@ -57,12 +55,12 @@ let cache: Config | null = null;
 export function loadConfig(): Config {
   if (cache) return cache;
   let stored: z.infer<typeof StoredSchema> = {};
-  try {
-    const parsed = StoredSchema.safeParse(JSON.parse(fs.readFileSync(FILE, 'utf8')));
+  const raw = docs.read(FILE);
+  // Premier lancement : pas encore de document.
+  if (raw !== null) {
+    const parsed = StoredSchema.safeParse(raw);
     if (parsed.success) stored = parsed.data;
     else console.warn('config.json illisible, valeurs par défaut utilisées');
-  } catch {
-    // Premier lancement : pas encore de fichier.
   }
   cache = {
     providers: (stored.providers ?? {}) as Config['providers'],
@@ -75,11 +73,7 @@ export function loadConfig(): Config {
 }
 
 export function saveConfig(next: Config): void {
-  fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
-  const tmp = `${FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, FILE);
-  fs.chmodSync(FILE, 0o600);
+  docs.write(FILE, next);
   cache = next;
 }
 

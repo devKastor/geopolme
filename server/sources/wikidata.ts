@@ -1,6 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { HOME } from '../config';
+import { docs } from '../host/node';
 import { normName, toCountryCode } from '../pipeline/entities';
 import type { ActorInfo, ActorType } from '../../shared/types';
 import { validLang } from './wikipedia';
@@ -72,24 +70,19 @@ export function pickCandidate(type: ActorType, query: string, list: Candidate[],
 // ---------- Cache sur disque (30 jours) ----------
 
 const TTL = 30 * 24 * 3600 * 1000;
-const FILE = path.join(HOME, 'cache', 'acteurs.json');
+const FILE = 'cache/acteurs.json';
 type Entry = { at: number; info: ActorInfo | null };
 let cache: Record<string, Entry> | null = null;
 
 function load(): Record<string, Entry> {
   if (cache) return cache;
-  try {
-    cache = JSON.parse(fs.readFileSync(FILE, 'utf8')) as Record<string, Entry>;
-  } catch {
-    cache = {};
-  }
+  cache = (docs.read(FILE) as Record<string, Entry> | null) ?? {};
   return cache;
 }
 
 function save(): void {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(FILE, JSON.stringify(cache), { mode: 0o600 });
+    docs.write(FILE, cache);
   } catch (err) {
     console.error('Cache des acteurs non écrit :', err);
   }

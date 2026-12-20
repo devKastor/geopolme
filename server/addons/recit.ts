@@ -3,12 +3,9 @@ import { L } from '../i18n';
 // Le récit ne s'appuie que sur les liens vérifiés de la recherche : chaque chapitre cite ses liens,
 // et un chapitre sans lien valide est retiré. Le résultat est gardé sur l'ordinateur (un appel par recherche).
 
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { z } from 'zod';
 import type { ModelRef, RunState } from '../../shared/types';
-import { HOME } from '../config';
+import { docs, sha256Hex } from '../host/node';
 import { HttpError } from '../http';
 import { callJson, type TokenUsage } from '../llm';
 
@@ -30,7 +27,7 @@ export interface Story {
   chapters: Chapter[];
 }
 
-const DIR = path.join(HOME, 'recits');
+const DIR = 'recits';
 const ID = /^[a-z0-9-]{4,64}$/;
 const MAX_CLAIMS = 160;
 
@@ -71,7 +68,7 @@ export function storyClaims(run: RunState) {
 }
 
 export function storyHash(run: RunState): string {
-  return crypto.createHash('sha256').update(storyClaims(run).map((c) => c.id).join(',')).digest('hex').slice(0, 16);
+  return sha256Hex(storyClaims(run).map((c) => c.id).join(',')).slice(0, 16);
 }
 
 function promptOf(run: RunState): string {
@@ -113,16 +110,11 @@ export function coerceStory(data: unknown, run: RunState): Pick<Story, 'title' |
 
 function file(runId: string): string {
   if (!ID.test(runId)) throw new HttpError(400, L('Identifiant invalide', 'Invalid id'));
-  return path.join(DIR, `${runId}.json`);
+  return `${DIR}/${runId}.json`;
 }
 
 export function savedStory(runId: string): Story | null {
-  try {
-    return JSON.parse(fs.readFileSync(file(runId), 'utf8')) as Story;
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
-    return null;
-  }
+  return docs.read(file(runId)) as Story | null;
 }
 
 export async function writeStory(run: RunState, ref: ModelRef, label: string): Promise<{ story: Story; usage: TokenUsage }> {
@@ -130,7 +122,6 @@ export async function writeStory(run: RunState, ref: ModelRef, label: string): P
   if (!storyClaims(run).length) throw new HttpError(422, L('Aucun lien vérifié à raconter.', 'No verified link to tell.'));
   const { data, usage } = await callJson(ref, { system: SYSTEM, user: promptOf(run), schema: StoryOut, effort: 'medium' });
   const story: Story = { runId: run.id, hash: storyHash(run), model: label, createdAt: Date.now(), ...coerceStory(data, run) };
-  fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(file(run.id), JSON.stringify(story), { mode: 0o600 });
+  docs.write(file(run.id), story);
   return { story, usage };
 }

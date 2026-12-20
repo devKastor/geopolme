@@ -1,19 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { Ledger, ModelUsage } from '../shared/types';
-import { HOME } from './config';
+import { docs } from './host/node';
 
 // Registre de consommation : chaque appel à un modèle, cumulé par jour et par modèle.
 // Il reste sur cet ordinateur et ne contient ni question ni texte, seulement des nombres.
-const FILE = path.join(HOME, 'consommation.json');
+const FILE = 'consommation.json';
 
 // Relu sur le disque à chaque fois : deux serveurs ouverts en même temps ne s'effacent pas l'un l'autre.
 export function readLedger(): Ledger {
-  try {
-    return JSON.parse(fs.readFileSync(FILE, 'utf8')) as Ledger;
-  } catch {
-    return {};
-  }
+  return (docs.read(FILE) as Ledger | null) ?? {};
 }
 
 // Ajoute un appel à un cumul ; un prix inconnu rend le coût inconnu.
@@ -32,8 +26,7 @@ export function record(model: string, input: number, output: number, cost: numbe
   const d = (l[day] ??= {});
   d[model] = addUsage(d[model], input, output, cost);
   try {
-    fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(FILE, JSON.stringify(l), { mode: 0o600 });
+    docs.write(FILE, l);
   } catch (err) {
     console.error('Consommation non enregistrée :', err);
   }

@@ -1,12 +1,11 @@
 import { L, currentLang } from '../i18n';
-import crypto from 'node:crypto';
 import countries from 'i18n-iso-countries';
 import { RELATIONS, SENSITIVE_RELATIONS, type Category } from '../../shared/catalog';
 import { applyEvent, emptyRun } from '../../shared/reduce';
 import type { Actor, ActorInfo, AgentInfo, Claim, ModelRef, ModelUsage, Plan, PlanAngle, RunEvent, RunState, RunStatus, Source, TimedEvent } from '../../shared/types';
 import { loadConfig, refLabel, scrub, type Config } from '../config';
 import { callJson, LlmError, type TokenUsage } from '../llm';
-import { safeGet } from '../sources/fetcher';
+import { randomHex, safeGet } from '../host/node';
 import { gdeltArticles, gdeltDay, gdeltPaused } from '../sources/gdelt';
 import { htmlToDoc } from '../sources/html';
 import { hostOf, isOwnDomain, sourceKind, unwrapArchive } from '../sources/levels';
@@ -98,7 +97,7 @@ export class RunJob {
     private plan: Plan,
     private team: ResolvedTeam,
   ) {
-    const id = `${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(4).toString('hex')}`;
+    const id = `${new Date().toISOString().slice(0, 10)}-${randomHex(4)}`;
     this.state = emptyRun({ id, question, categories, createdAt: new Date().toISOString(), status: 'en_cours', plan, lang: currentLang() });
     this.keywords = [...plan.keywords, ...(plan.focus ? [plan.focus.name] : [])];
     jobs.set(id, this);
