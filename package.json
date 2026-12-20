@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p .",
     "build:demo": "VITE_GEOPOLME_STATIC=1 vite build --base ./ --outDir dist-demo && cp demo/demo.json demo/demo.en.json dist-demo/",
     "dev:web": "VITE_GEOPOLME_WEB=1 GEOPOLME_RELAIS_SANS_LICENCE=1 vite --port 5210 --strictPort",
-    "build:web": "VITE_GEOPOLME_WEB=1 vite build --outDir dist-web && cp demo/demo.json demo/demo.en.json dist-web/"
+    "build:web": "VITE_GEOPOLME_WEB=1 vite build --outDir dist-web && cp demo/demo.json demo/demo.en.json dist-web/ && cp deploy/_headers dist-web/",
+    "deploy:web": "npm run build:web && npx --yes wrangler@4 pages deploy dist-web --project-name geopolme --branch main"
   },
   "engines": {
     "node": ">=20"
