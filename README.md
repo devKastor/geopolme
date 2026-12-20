@@ -1,69 +1,71 @@
 # GeopolMe
 
-Les liens du monde, sourcés. Posez une question (« les semi-conducteurs autour d'ASML », « le gaz du Qatar »). Une équipe d'IA lit Wikipédia, les pages officielles que Wikipédia cite et l'actualité (GDELT). Elle trace ensuite sur une carte du monde les liens entre États, entreprises et institutions.
+*[Français](README.fr.md)*
 
-Chaque trait mène à une **citation exacte** et à sa source. La couleur dit d'où vient la preuve :
+The world's links, sourced. Ask a question ("semiconductors around ASML", "Qatar's gas"). A team of AI agents reads Wikipedia, the official pages Wikipedia cites and the news (GDELT). It then draws the links between states, companies and institutions on a world map.
 
-| Trait | Niveau | Source |
+Every line leads to an **exact quote** and its source. The color tells where the proof comes from:
+
+| Line | Level | Source |
 |---|---|---|
-| orange plein | Officiel | gouvernement, organisme public, tribunal, ou le site de l'acteur lui-même |
-| bleu plein | Presse | article d'un média |
-| vert tireté | Référence | encyclopédie |
-| gris pointillé | Mention commune | les deux acteurs sont nommés ensemble, sans lien affirmé |
+| solid orange | Official | government, public body, court, or the actor's own website |
+| solid blue | Press | a media article |
+| green dashes | Reference | encyclopedia |
+| grey dots | Co-mention | both actors are named together, with no stated link |
 
-C'est le site de la source qui fixe le niveau, jamais l'IA. Ce que l'IA ne peut pas prouver par une citation retrouvée mot pour mot ne s'affiche pas.
+The source's website sets the level, never the AI. Anything the AI cannot prove with a quote found word for word is not shown.
 
-> Version 0.2.0, un prototype. Interface en français ou en anglais (bouton FR/EN) ; la carte est écrite dans la langue de l'interface, les citations restent dans leur langue d'origine avec leur traduction. Lisez [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) avant de vous fier à une carte. *English below.*
+> Version 0.2.0, a prototype. Interface in English or French (FR/EN button, detected from your browser). The map is written in the interface language; quotes stay in their original language, with a translation. Read [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) (in French) before you trust a map.
 
-## Démarrer
+## Get started
 
-**Avec Docker, en une commande :**
+**With Docker, in one command:**
 
 ```bash
-mkdir -p ~/.config/geopolme && docker compose up -d     # puis http://127.0.0.1:5199
+mkdir -p ~/.config/geopolme && docker compose up -d     # then http://127.0.0.1:5199
 ```
 
-Le port n'est ouvert que sur votre ordinateur. Vos clés et vos recherches restent dans `~/.config/geopolme`, jamais dans l'image. Pour Ollama sur le même ordinateur, il doit écouter au-delà de 127.0.0.1 (`OLLAMA_HOST=0.0.0.0`) : faites-le seulement derrière un pare-feu.
+The port is open on your computer only. Your keys and searches stay in `~/.config/geopolme`, never in the image. For Ollama on the same computer, it must listen beyond 127.0.0.1 (`OLLAMA_HOST=0.0.0.0`): do this only behind a firewall.
 
-**Sans Docker** (Node 22 ou plus récent) :
+**Without Docker** (Node 22 or newer):
 
 ```bash
 npm install
 npm run dev          # http://127.0.0.1:5199
 ```
 
-**Juste regarder :** `npm run build:demo` produit `dist-demo/`, une page statique qui rejoue une recherche enregistrée (le détroit d'Ormuz), sans IA ni serveur. Elle s'héberge telle quelle (GitHub Pages, n'importe quel hébergeur de fichiers).
+**Just look:** `npm run build:demo` builds `dist-demo/`, a static page that replays a recorded search (the Strait of Hormuz), with no AI and no server. Host it as is (GitHub Pages, any file host).
 
-Ensuite, ouvrez **Réglages** et branchez au moins une IA :
+Then open **Settings** and connect at least one AI:
 
-- **Anthropic** : collez une clé API, ou cochez « Utiliser ma connexion locale » après `ant auth login` dans un terminal (sans clé à copier).
-- **OpenAI, Google, Mistral, OpenRouter, Groq** : une clé API.
-- **Ollama** (gratuit, sur votre machine) : `ollama pull qwen2.5:7b`. Rien d'autre à faire.
-- **Compatible OpenAI** : n'importe quel serveur qui parle ce format (LM Studio, vLLM…).
+- **Anthropic**: paste an API key, or tick "Local sign-in" after `ant auth login` in a terminal (no key to copy).
+- **OpenAI, Google, Mistral, OpenRouter, Groq**: an API key.
+- **Ollama** (free, on your machine): `ollama pull qwen2.5:7b`. Nothing else to do.
+- **OpenAI-compatible**: any server that speaks this format (LM Studio, vLLM…).
 
-Choisissez ensuite les rôles : un chef d'équipe, jusqu'à 5 chercheurs, un vérificateur et un contradicteur facultatif. Mélanger les fournisseurs donne une vérification plus indépendante.
+Then pick the roles: a lead, up to 5 researchers, a verifier and an optional contrarian. Mixing providers gives a more independent check.
 
-Production locale : `npm start` (compile, puis sert `dist/` avec une politique de sécurité stricte).
+Local production: `npm start` (builds, then serves `dist/` with a strict security policy).
 
-## Vos clés
+## Your keys
 
-- Elles restent dans `~/.config/geopolme/config.json`, en mode 0600 (lisible par vous seul). Elles ne sont jamais écrites dans le dépôt.
-- Elles ne partent qu'au fournisseur concerné. L'interface n'en montre que les 4 derniers caractères.
-- Le serveur n'écoute que sur `127.0.0.1`. Il refuse les requêtes d'un autre site (contrôles de Host, Origin et Sec-Fetch-Site), ce qui bloque le « DNS rebinding ».
-- Chaque recherche est payée sur vos comptes. Le coût estimé s'affiche avant le lancement, et un plafond de jetons arrête la recherche s'il est dépassé.
+- They stay in `~/.config/geopolme/config.json`, mode 0600 (readable by you only). They are never written to the repository.
+- They only go to their provider. The interface shows only their last 4 characters.
+- The server listens on `127.0.0.1` only. It refuses requests from another site (Host, Origin and Sec-Fetch-Site checks), which blocks DNS rebinding.
+- Each search is paid on your own accounts. The estimated cost shows before you start, and a token cap stops the search if it is exceeded.
 
-## Comment ça marche
+## How it works
 
-1. **Le chef** lit la question. Il choisit l'acteur visé, découpe le sujet en 5 angles et suggère un nombre d'agents. Vous choisissez de 1 à 5.
-2. **Les chercheurs** travaillent en parallèle. Chacun lit ses articles Wikipédia (en plusieurs langues), les références officielles et de presse que ces articles citent, et l'actualité GDELT. Il propose des liens avec une citation.
-3. **Des contrôles sans IA** suivent : la citation doit se retrouver mot pour mot dans le document, et les deux acteurs doivent y être nommés. Sinon, le lien est écarté.
-4. **Le vérificateur** relit chaque lien. Il le confirme, le rétrograde en « mention commune » ou le rejette.
-5. **Le contradicteur** (facultatif) cherche, dans les documents lus, un passage qui contredit le lien. Le lien est alors marqué « contesté ».
-6. **Polymarket** donne les marchés de prédiction liés au sujet, à titre de contexte, dans un panneau à part. Ce ne sont jamais des liens.
+1. **The lead** reads the question. It picks the target actor, splits the subject into 5 angles and suggests a number of agents. You choose from 1 to 5.
+2. **The researchers** work in parallel. Each reads its Wikipedia articles (in several languages), the official and press references those articles cite, and GDELT news. It proposes links, each with a quote.
+3. **Checks without AI** follow: the quote must be found word for word in the document, and both actors must be named in it. Otherwise the link is dropped.
+4. **The verifier** rereads each link. It confirms it, downgrades it to "co-mention" or rejects it.
+5. **The contrarian** (optional) looks in the documents read for a passage that contradicts the link. The link is then marked "disputed".
+6. **Polymarket** gives the prediction markets tied to the subject, as context, in a separate panel. They are never links.
 
-Sur la carte, les traits partent de l'acteur visé et s'étendent jusqu'à leur destination. Un lien en vérification reste gris pointillé. Il prend sa couleur une fois confirmé et se dissout s'il est écarté.
+On the map, lines start from the target actor and grow to their destination. A link being checked stays grey and dotted. It takes its color once confirmed and fades out if dropped.
 
-## Commandes
+## Commands
 
 ```bash
 npm test            # vitest
@@ -73,27 +75,14 @@ npm run build       # vite build
 
 ## Modules
 
-La carte est un tableau de bord : des modules y ajoutent un axe de compréhension (menu **Modules**).
+The map is a dashboard: modules add an angle of understanding (**Modules** menu).
 
-- **Chronologie** : chaque lien daté sur une frise ; on choisit une période, « Raconter » fait défiler les années.
-- **Récit** : votre modèle « chef » raconte la recherche en chapitres, dans l'ordre du temps, à partir des seuls liens vérifiés. Chaque chapitre allume ses liens sur la carte.
-- **Bourse** : les cours des sociétés et des matières premières, en parallèle des liens. Source non officielle (Yahoo Finance), usage personnel seulement.
+- **Timeline**: every dated link on a timeline. Pick a period; "Play" runs through the years.
+- **Story**: your lead model tells the search in chapters, in time order, from verified links only. Each chapter lights up its links on the map.
+- **Markets**: company and commodity prices, alongside the links. Unofficial source (Yahoo Finance), personal use only.
 
-Écrire un module : [docs/MODULES.md](docs/MODULES.md).
+Write a module: [docs/MODULES.md](docs/MODULES.md) (in French).
 
-## Licence
+## License
 
-[AGPL-3.0](LICENSE). Vous pouvez utiliser, modifier et redistribuer GeopolMe. Si vous l'offrez en service à d'autres, vous publiez votre code modifié. Une licence commerciale (sans ces obligations) est possible : écrivez-nous par une *issue* du dépôt. Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md).
-
----
-
-## English
-
-**GeopolMe: the world's links, sourced.** Ask a question ("semiconductors around ASML", "the Strait of Hormuz"). A team of AI agents reads Wikipedia, the official pages Wikipedia cites and the news (GDELT), then draws the links between states, companies and institutions on a world map. Every line leads to an **exact quote** and its source; the color tells where the proof comes from (official, press, encyclopedia, or mere co-mention). Anything the AI cannot back with a quote found word for word is not shown.
-
-- **Bring your own keys**: Anthropic, OpenAI, Google, Mistral, OpenRouter, Groq, any OpenAI-compatible server, or Ollama (free, local). Keys stay on your machine (`~/.config/geopolme`, mode 0600) and only go to their provider.
-- **1 to 5 agents in parallel**, with roles: lead, researchers, verifier, optional contrarian. Estimated cost shown before each run; per-model token and cost tracking.
-- **Modules**: timeline, story (chapters that light up the map), stock prices (unofficial source, personal use).
-- **Run it**: `mkdir -p ~/.config/geopolme && docker compose up -d`, then open http://127.0.0.1:5199. Or `npm install && npm run dev` (Node 22+). Static demo, no keys: `npm run build:demo`.
-
-The interface is in English or French (FR/EN button, detected from your browser). Results are written in the interface language; quotes stay in their original language, with a translation. Known limits: [docs/ANGLES-MORTS.md](docs/ANGLES-MORTS.md) (in French). License: [AGPL-3.0](LICENSE); a commercial license is available on request.
+[AGPL-3.0](LICENSE). You may use, change and redistribute GeopolMe. If you offer it as a service to others, you publish your changed code. A commercial license (without these obligations) is available: open an issue on the repository. To contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
