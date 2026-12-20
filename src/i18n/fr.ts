@@ -94,6 +94,7 @@ export const fr = {
   'delete.confirm': 'Supprimer « {x} » de cet ordinateur ?',
   // Accueil, barre, aria
   tagline: 'Les liens du monde, sourcés.',
+  disclaimer: 'Les liens sont proposés et vérifiés par des IA : ils peuvent être faux. Un lien n’est pas une accusation, il dit seulement qu’une source l’affirme. La source fait foi.',
   welcome: 'Posez une question. Des IA lisent les sources et tracent les liens, chacun avec sa citation.',
   settings: 'Réglages',
   modules: 'Modules',

@@ -83,6 +83,16 @@ La carte est un tableau de bord : des modules y ajoutent un axe de compréhensio
 
 Écrire un module : [docs/MODULES.md](docs/MODULES.md).
 
+## Avertissement
+
+Les liens de la carte sont proposés par des IA et vérifiés par une autre IA. Ils peuvent être faux, incomplets ou dépassés. Un lien n'est pas une accusation : il dit seulement qu'une source l'affirme.
+
+La source fait toujours foi. Lisez-la avant de vous fier à un lien, de le citer ou de le partager. GeopolMe ne juge ni la culpabilité, ni l'intention, ni la légalité.
+
+GeopolMe ne trace que des États, des entreprises, des institutions et des personnalités publiques dans leur rôle public. Il ne sert pas à viser une personne privée.
+
+Un lien vous semble faux ? Signalez-le avec le [formulaire « Wrong link »](https://github.com/devKastor/geopolme/issues/new?template=wrong-link.yml).
+
 ## Licence
 
 [AGPL-3.0](LICENSE). Vous pouvez utiliser, modifier et redistribuer GeopolMe. Si vous l'offrez en service à d'autres, vous publiez votre code modifié. Une licence commerciale (sans ces obligations) est possible : écrivez-nous par une *issue* du dépôt. Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -83,6 +83,16 @@ The map is a dashboard: modules add an angle of understanding (**Modules** menu)
 
 Write a module: [docs/MODULES.md](docs/MODULES.md) (in French).
 
+## Disclaimer
+
+Links on the map are proposed by AI models and checked by another AI model. They can be wrong, incomplete or out of date. A link is not an accusation: it only says that a source states it.
+
+The source always prevails. Read it before you rely on a link, quote it or share it. GeopolMe does not assess guilt, intent or legality.
+
+GeopolMe only traces states, companies, institutions and public figures acting in their public role. It is not meant to target a private individual.
+
+Found a wrong link? Report it with the ["Wrong link" issue form](https://github.com/devKastor/geopolme/issues/new?template=wrong-link.yml).
+
 ## License
 
 [AGPL-3.0](LICENSE). You may use, change and redistribute GeopolMe. If you offer it as a service to others, you publish your changed code. A commercial license (without these obligations) is available: open an issue on the repository. To contribute: [CONTRIBUTING.md](CONTRIBUTING.md).

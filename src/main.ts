@@ -166,6 +166,7 @@ function renderWelcome(): void {
   w.append(
     h('h2', {}, t('tagline')),
     h('p', {}, t('welcome')),
+    h('p', { class: 'disclaimer' }, t('disclaimer')),
     h(
       'div',
       { class: 'row' },

@@ -89,6 +89,7 @@ export const en: Record<keyof typeof fr, string> = {
   history: 'History',
   'delete.confirm': 'Delete “{x}” from this computer?',
   tagline: 'The world’s links, sourced.',
+  disclaimer: 'Links are proposed and checked by AI models: they can be wrong. A link is not an accusation; it only says that a source states it. The source prevails.',
   welcome: 'Ask a question. AI agents read the sources and draw the links, each with its quote.',
   settings: 'Settings',
   modules: 'Modules',
