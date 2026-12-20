@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>GeopolMe</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b1220' stroke='%23e8edf7' stroke-width='2'/%3E%3Cpath d='M7 19 Q16 6 25 15' fill='none' stroke='%23d28e05' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='19' r='2.6' fill='%23e8edf7'/%3E%3Ccircle cx='25' cy='15' r='2.6' fill='%23e8edf7'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main id="app">
+      <svg id="map" role="img" aria-labelledby="map-title map-desc">
+        <title id="map-title">Carte des liens</title>
+        <desc id="map-desc">Carte du monde où chaque trait relie deux acteurs. La vue Liste donne les mêmes liens sous forme de tableau.</desc>
+      </svg>
+
+      <section id="left" class="panel" aria-label="Recherche">
+        <header class="brand">
+          <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14" />
+            <path d="M7 19 Q16 6 25 15" />
+            <circle class="dot" cx="7" cy="19" r="2.6" />
+            <circle class="dot" cx="25" cy="15" r="2.6" />
+          </svg>
+          <div>
+            <h1>GeopolMe</h1>
+            <p>Les liens du monde, sourcés.</p>
+          </div>
+        </header>
+        <div id="search"></div>
+        <div id="agents"></div>
+      </section>
+
+      <nav id="toolbar" class="panel" aria-label="Outils">
+        <button type="button" data-tab="list">Liste</button>
+        <button type="button" data-tab="markets">Marchés</button>
+        <button type="button" data-tab="history">Historique</button>
+        <button type="button" data-tab="usage">Consommation</button>
+        <button type="button" data-tab="modules">Modules</button>
+        <button type="button" id="open-settings">Réglages</button>
+      </nav>
+
+      <aside id="drawer" class="panel" aria-label="Détails" hidden>
+        <button type="button" class="close" aria-label="Fermer le panneau">×</button>
+        <div id="drawer-body"></div>
+      </aside>
+
+      <section id="legend" class="panel" aria-label="Légende et filtres"></section>
+      <section id="timeline" class="panel" aria-label="Période" hidden></section>
+      <section id="story" class="panel" aria-label="Récit" hidden></section>
+      <section id="dock" class="panel" aria-label="Modules" hidden>
+        <div id="dock-tabs" role="tablist"></div>
+        <div id="dock-body"></div>
+      </section>
+
+      <div id="tooltip" role="tooltip" hidden></div>
+      <div id="toasts" aria-live="assertive"></div>
+      <div id="sr" class="sr-only" aria-live="polite"></div>
+      <section id="welcome" class="panel" aria-label="Bienvenue" hidden></section>
+      <dialog id="settings" aria-label="Réglages"></dialog>
+
+      <footer id="credits">Fond de carte Natural Earth (frontières de fait, sans prise de position) · Actualité GDELT · Wikipédia · Polymarket</footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

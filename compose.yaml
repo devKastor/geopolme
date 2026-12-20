@@ -1,0 +1,18 @@
+# Démarrer : docker compose up -d   puis ouvrir http://127.0.0.1:5199
+services:
+  geopolme:
+    build: .
+    image: geopolme:0.1.0
+    # Publié sur cet ordinateur seulement, jamais sur le réseau.
+    ports:
+      - "127.0.0.1:5199:5199"
+    # Vos clés et vos recherches restent dans ce dossier de votre ordinateur.
+    volumes:
+      - ${HOME}/.config/geopolme:/data
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      # Ollama sur l'ordinateur hôte (il doit écouter au-delà de 127.0.0.1 : voir le README).
+      GEOPOLME_OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
